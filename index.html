@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Le Céramiste - Créateur de Vases 3D</title>
+    <!-- Chargement de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class'
+        }
+    </script>
+    <!-- Chargement de Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Chargement des icônes Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        /* Style personnalisé pour les sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 3px;
+            background: #e2e8f0;
+        }
+        .dark input[type="range"]::-webkit-slider-runnable-track {
+            background: #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #0f172a;
+            margin-top: -5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+            transition: transform 0.1s ease;
+        }
+        .dark input[type="range"]::-webkit-slider-thumb {
+            background: #f8fafc;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #3b82f6;
+        }
+        /* Scrollbar fine pour le panneau latéral */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 h-screen w-screen flex flex-col md:flex-row transition-colors duration-300">
+
+    <!-- Zone de visualisation 3D (Gauche / Haut) -->
+    <main class="relative flex-1 h-[55vh] md:h-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-950 overflow-hidden transition-colors duration-300">
+        <!-- En-tête flottant -->
+        <div class="absolute top-4 left-4 z-10 flex items-center bg-white/85 dark:bg-slate-900/85 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-sm border border-white/50 dark:border-slate-800 transition-colors">
+            <div>
+                <h1 class="font-bold text-sm text-slate-900 dark:text-white leading-tight">Le Céramiste</h1>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Cliquer-glisser pour tourner • Molette pour zoomer</p>
+            </div>
+        </div>
+
+        <!-- Boutons d'actions rapides flottants -->
+        <div class="absolute top-4 right-4 z-10 flex gap-2">
+            <button id="btn-auto-rotate" title="Rotation automatique" class="p-2.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl shadow-sm border border-white/50 dark:border-slate-800 transition active:scale-95">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-wireframe" title="Mode filaire" class="p-2.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl shadow-sm border border-white/50 dark:border-slate-800 transition active:scale-95">
+                <i data-lucide="grid" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-reset-cam" title="Recentrer la caméra" class="p-2.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl shadow-sm border border-white/50 dark:border-slate-800 transition active:scale-95">
+                <i data-lucide="maximize-2" class="w-4 h-4"></i>
+            </button>
+            <div class="relative">
+                <button id="btn-preferences" title="Préférences d'affichage" class="p-2.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl shadow-sm border border-white/50 dark:border-slate-800 transition active:scale-95 flex items-center gap-1.5 text-xs font-medium">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Préférences</span>
+                </button>
+                <!-- Menu déroulant Préférences -->
+                <div id="preferences-popover" class="hidden absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-3 z-30">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2 px-1">Thème de couleur</div>
+                    <div class="space-y-1">
+                        <button onclick="setTheme('light')" id="theme-light" class="theme-opt w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                            <span class="flex items-center gap-2"><i data-lucide="sun" class="w-3.5 h-3.5 text-amber-500"></i> Pâle</span>
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-blue-600 hidden check-icon"></i>
+                        </button>
+                        <button onclick="setTheme('dark')" id="theme-dark" class="theme-opt w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                            <span class="flex items-center gap-2"><i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-400"></i> Foncé</span>
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-blue-600 hidden check-icon"></i>
+                        </button>
+                        <button onclick="setTheme('auto')" id="theme-auto" class="theme-opt w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                            <span class="flex items-center gap-2"><i data-lucide="monitor" class="w-3.5 h-3.5 text-slate-500"></i> Automatique</span>
+                            <i data-lucide="check" class="w-3.5 h-3.5 text-blue-600 hidden check-icon"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Presets rapides en bas de la vue 3D -->
+        <div class="absolute bottom-4 left-4 right-4 z-10 flex items-center justify-center pointer-events-none">
+            <div class="flex gap-1.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md p-1.5 rounded-2xl shadow-sm border border-white/50 dark:border-slate-800 pointer-events-auto overflow-x-auto max-w-full transition-colors">
+                <button onclick="applyPreset('amphora')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Amphore</button>
+                <button onclick="applyPreset('nordic')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Nordique</button>
+                <button onclick="applyPreset('spiral')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Torsade</button>
+                <button onclick="applyPreset('origami')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Facetté</button>
+                <button onclick="applyPreset('organic')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Organique</button>
+            </div>
+        </div>
+
+        <!-- Conteneur WebGL Three.js -->
+        <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+    </main>
+
+    <!-- Panneau de Contrôle (Droite / Bas) -->
+    <aside class="w-full md:w-[390px] h-[45vh] md:h-full bg-white dark:bg-slate-900 border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 flex flex-col shadow-xl z-20 transition-colors duration-300">
+        
+        <!-- Navigation par onglets -->
+        <div class="flex border-b border-slate-100 dark:border-slate-800 p-2 gap-1 bg-slate-50/50 dark:bg-slate-950/50">
+            <button onclick="switchTab('silhouette')" id="tab-silhouette" class="tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 bg-slate-900 dark:bg-blue-600 text-white shadow-sm transition">
+                <i data-lucide="spline" class="w-3.5 h-3.5"></i> Silhouette
+            </button>
+            <button onclick="switchTab('patterns')" id="tab-patterns" class="tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Torsion & Motifs
+            </button>
+            <button onclick="switchTab('material')" id="tab-material" class="tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
+                <i data-lucide="palette" class="w-3.5 h-3.5"></i> Matière
+            </button>
+        </div>
+
+        <!-- Contenu défilable des outils -->
+        <div class="flex-1 overflow-y-auto p-5 space-y-6">
+
+            <!-- ONGLET 1 : SILHOUETTE -->
+            <div id="panel-silhouette" class="space-y-5">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Éditeur Vectoriel (Bézier)</label>
+                        <span class="text-[11px] text-slate-400 dark:text-slate-500">Tirez les poignées orange</span>
+                    </div>
+                    <!-- Canvas 2D interactif pour la silhouette -->
+                    <div class="relative w-full h-64 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-inner transition-colors">
+                        <canvas id="profile-canvas" class="w-full h-full block"></canvas>
+                        <div class="absolute bottom-2 left-2">
+                            <button id="btn-toggle-vectors" title="Afficher/Masquer les poignées vectorielles" class="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-amber-600 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm text-xs flex items-center gap-1 font-medium">
+                                <i data-lucide="move-diagonal" class="w-3.5 h-3.5"></i> Vecteurs
+                            </button>
+                        </div>
+                        <div class="absolute bottom-2 right-2 flex gap-1">
+                            <button id="btn-add-point" title="Ajouter un point d'ancrage" class="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm text-xs flex items-center gap-1">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Point
+                            </button>
+                            <button id="btn-remove-point" title="Supprimer le dernier point" class="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm text-xs flex items-center gap-1">
+                                <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dimensions globales -->
+                <div class="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-medium text-slate-700 dark:text-slate-300">Hauteur du vase</span>
+                            <span id="val-height" class="font-mono text-slate-500 dark:text-slate-400">16.0 cm</span>
+                        </div>
+                        <input type="range" id="ctrl-height" min="8" max="28" step="0.5" value="16" class="w-full">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-medium text-slate-700 dark:text-slate-300">Épaisseur de paroi</span>
+                            <span id="val-thickness" class="font-mono text-slate-500 dark:text-slate-400">4 mm</span>
+                        </div>
+                        <input type="range" id="ctrl-thickness" min="1.5" max="12" step="0.5" value="4" class="w-full">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-medium text-slate-700 dark:text-slate-300">Nombre de côtés (Résolution)</span>
+                            <span id="val-sides" class="font-mono text-slate-500 dark:text-slate-400">96</span>
+                        </div>
+                        <input type="range" id="ctrl-sides" min="5" max="140" step="1" value="96" class="w-full">
+                        <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Astuce : Baissez à 6-12 pour un effet polygonal/origami.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ONGLET 2 : TORSION & MOTIFS -->
+            <div id="panel-patterns" class="space-y-5 hidden">
+                <!-- Section Twist -->
+                <div class="bg-slate-50 dark:bg-slate-950 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-3">
+                    <div class="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-semibold text-xs uppercase tracking-wider">
+                        <i data-lucide="rotate-3d" class="w-4 h-4 text-blue-600"></i>
+                        <span>Torsion (Twist)</span>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="font-medium text-slate-700 dark:text-slate-300">Angle de torsion</span>
+                            <span id="val-twist" class="font-mono text-slate-500 dark:text-slate-400">0°</span>
+                        </div>
+                        <input type="range" id="ctrl-twist" min="-360" max="360" step="5" value="0" class="w-full">
+                    </div>
+                </div>
+
+                <!-- Section Motifs en relief -->
+                <div class="space-y-4">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Motifs de Surface</label>
+                    
+                    <!-- Sélecteur de type de motif -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="setPatternType('none')" id="pat-none" class="pat-btn py-2 px-3 rounded-xl border border-slate-900 dark:border-blue-600 bg-slate-900 dark:bg-blue-600 text-white text-xs font-medium transition">Lisse (Aucun)</button>
+                        <button onclick="setPatternType('ribs')" id="pat-ribs" class="pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition">Cannelures</button>
+                        <button onclick="setPatternType('waves')" id="pat-waves" class="pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition">Ondes Horizontales</button>
+                        <button onclick="setPatternType('diamond')" id="pat-diamond" class="pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition">Maillage Diamant</button>
+                        <button onclick="setPatternType('cellular')" id="pat-cellular" class="pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition col-span-2">Alvéoles Organiques</button>
+                    </div>
+
+                    <!-- Paramètres du motif -->
+                    <div id="pattern-controls" class="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800 opacity-50 pointer-events-none transition-opacity">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="font-medium text-slate-700 dark:text-slate-300">Profondeur du relief</span>
+                                <span id="val-pat-amp" class="font-mono text-slate-500 dark:text-slate-400">0.25</span>
+                            </div>
+                            <input type="range" id="ctrl-pat-amp" min="0" max="1.2" step="0.05" value="0.25" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="font-medium text-slate-700 dark:text-slate-300">Fréquence horizontale</span>
+                                <span id="val-pat-freq-x" class="font-mono text-slate-500 dark:text-slate-400">16</span>
+                            </div>
+                            <input type="range" id="ctrl-pat-freq-x" min="3" max="48" step="1" value="16" class="w-full">
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="font-medium text-slate-700 dark:text-slate-300">Fréquence verticale</span>
+                                <span id="val-pat-freq-y" class="font-mono text-slate-500 dark:text-slate-400">12</span>
+                            </div>
+                            <input type="range" id="ctrl-pat-freq-y" min="2" max="40" step="1" value="12" class="w-full">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ONGLET 3 : MATIÈRE & FINITION -->
+            <div id="panel-material" class="space-y-5 hidden">
+                <div>
+                    <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-2.5">Type de Matériau</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="setMaterialPreset('ceramic')" id="mat-ceramic" class="mat-btn p-3 rounded-xl border border-slate-900 dark:border-blue-600 bg-slate-900 dark:bg-blue-600 text-white text-left transition">
+                            <div class="text-xs font-semibold">Céramique Émaillée</div>
+                            <div class="text-[10px] opacity-75">Brillant et lisse</div>
+                        </button>
+                        <button onclick="setMaterialPreset('terracotta')" id="mat-terracotta" class="mat-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-left transition">
+                            <div class="text-xs font-semibold">Argile / Terre Cuite</div>
+                            <div class="text-[10px] text-slate-400">Aspect mat naturel</div>
+                        </button>
+                        <button onclick="setMaterialPreset('glass')" id="mat-glass" class="mat-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-left transition">
+                            <div class="text-xs font-semibold">Verre Soufflé</div>
+                            <div class="text-[10px] text-slate-400">Translucide et reflets</div>
+                        </button>
+                        <button onclick="setMaterialPreset('gold')" id="mat-gold" class="mat-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-left transition">
+                            <div class="text-xs font-semibold">Laiton Brossé</div>
+                            <div class="text-[10px] text-slate-400">Métallique satiné</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Couleur -->
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-2.5">Palette de Couleurs</label>
+                    <div class="flex flex-wrap gap-2.5 items-center">
+                        <button onclick="setColor('#f8fafc')" class="w-8 h-8 rounded-full bg-slate-50 border border-slate-300 shadow-sm hover:scale-110 transition" title="Porcelaine"></button>
+                        <button onclick="setColor('#c26d53')" class="w-8 h-8 rounded-full bg-[#c26d53] border border-black/10 shadow-sm hover:scale-110 transition" title="Terracotta"></button>
+                        <button onclick="setColor('#647b6c')" class="w-8 h-8 rounded-full bg-[#647b6c] border border-black/10 shadow-sm hover:scale-110 transition" title="Vert Sauge"></button>
+                        <button onclick="setColor('#2c4c69')" class="w-8 h-8 rounded-full bg-[#2c4c69] border border-black/10 shadow-sm hover:scale-110 transition" title="Bleu Cobalt"></button>
+                        <button onclick="setColor('#d4af37')" class="w-8 h-8 rounded-full bg-[#d4af37] border border-black/10 shadow-sm hover:scale-110 transition" title="Ocre Doré"></button>
+                        <button onclick="setColor('#27272a')" class="w-8 h-8 rounded-full bg-zinc-800 border border-slate-600/30 shadow-sm hover:scale-110 transition" title="Basalte Noir"></button>
+                        <button onclick="setColor('#e2b6b3')" class="w-8 h-8 rounded-full bg-[#e2b6b3] border border-black/10 shadow-sm hover:scale-110 transition" title="Rose Poudré"></button>
+                        <label class="w-8 h-8 rounded-full border border-slate-300 dark:border-slate-700 flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition overflow-hidden relative" title="Couleur personnalisée">
+                            <i data-lucide="pipette" class="w-3.5 h-3.5 text-slate-600 dark:text-slate-300"></i>
+                            <input type="color" id="ctrl-color" value="#f8fafc" class="opacity-0 absolute inset-0 cursor-pointer w-full h-full">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Rugosité fine -->
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <span class="font-medium text-slate-700 dark:text-slate-300">Brillance / Rugosité</span>
+                        <span id="val-roughness" class="font-mono text-slate-500 dark:text-slate-400">0.20</span>
+                    </div>
+                    <input type="range" id="ctrl-roughness" min="0.05" max="1" step="0.05" value="0.2" class="w-full">
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Pied de panneau : Exportation 3D -->
+        <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex gap-2">
+            <button onclick="exportSTL()" class="flex-1 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white font-medium text-xs py-3 px-4 rounded-xl shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                Exporter STL (Impression 3D)
+            </button>
+        </div>
+    </aside>
+
+    <!-- Notification Toast (remplace alert) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg border border-transparent dark:border-slate-700 opacity-0 pointer-events-none transition-opacity duration-300 z-50 flex items-center gap-2">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-msg">Action effectuée</span>
+    </div>
+
+    <script>
+        // Initialisation des icônes Lucide
+        lucide.createIcons();
+
+        // ==========================================
+        // 1. ÉTAT GLOBAL DE L'APPLICATION
+        // ==========================================
+        const state = {
+            themeMode: 'auto',    // 'light', 'dark', 'auto'
+            isDark: false,
+            // Points d'ancrage avec poignées vectorielles (tangentes Bézier hIn et hOut relatives au point)
+            points: [
+                { x: 0.35, y: 0.0,  hIn: { x: 0, y: -0.08 }, hOut: { x: 0.14, y: 0.10 } },
+                { x: 0.68, y: 0.32, hIn: { x: 0.0, y: -0.12 }, hOut: { x: 0.0, y: 0.12 } },
+                { x: 0.55, y: 0.65, hIn: { x: 0.08, y: -0.10 }, hOut: { x: -0.10, y: 0.10 } },
+                { x: 0.28, y: 0.85, hIn: { x: -0.02, y: -0.08 }, hOut: { x: 0.02, y: 0.06 } },
+                { x: 0.38, y: 1.0,  hIn: { x: -0.04, y: -0.06 }, hOut: { x: 0, y: 0.06 } }
+            ],
+            showVectors: true,    // Affichage des poignées vectorielles
+            height: 16.0,         // Hauteur totale
+            thickness: 0.4,       // Épaisseur de paroi
+            radialSegments: 96,   // Nombre de côtés
+            heightSegments: 90,   // Subdivisions verticales
+            twistAngle: 0,        // Angle de torsion en degrés
+            patternType: 'none',  // 'none', 'ribs', 'waves', 'diamond', 'cellular'
+            patternAmp: 0.25,     // Profondeur du relief
+            patternFreqX: 16,     // Fréquence angulaire
+            patternFreqY: 12,     // Fréquence verticale
+            materialType: 'ceramic',
+            color: '#f8fafc',
+            roughness: 0.2,
+            metalness: 0.05,
+            opacity: 1.0,
+            autoRotate: true,
+            wireframe: false
+        };
+
+        // ==========================================
+        // 2. CONFIGURATION DE LA SCÈNE THREE.JS
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 1000);
+        camera.position.set(0, 14, 34);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+        container.appendChild(renderer.domElement);
+
+        // Éclairage studio réaliste
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+
+        const keyLight = new THREE.DirectionalLight(0xfffaf0, 0.9);
+        keyLight.position.set(15, 28, 20);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        keyLight.shadow.bias = -0.0005;
+        scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+        fillLight.position.set(-18, 12, -15);
+        scene.add(fillLight);
+
+        const rimLight = new THREE.DirectionalLight(0xffffff, 0.4);
+        rimLight.position.set(0, 20, -22);
+        scene.add(rimLight);
+
+        // Socle de présentation & ombre au sol
+        const pedestalGeo = new THREE.CylinderGeometry(8.5, 9, 0.4, 64);
+        const pedestalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
+        const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
+        pedestal.position.y = -0.2;
+        pedestal.receiveShadow = true;
+        scene.add(pedestal);
+
+        // ==========================================
+        // GESTION DU THÈME (PÂLE / FONCÉ / AUTO)
+        // ==========================================
+        const systemDarkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+        function applyThemeVisuals() {
+            const dark = state.themeMode === 'dark' || (state.themeMode === 'auto' && systemDarkMedia.matches);
+            state.isDark = dark;
+            document.documentElement.classList.toggle('dark', dark);
+
+            // Mise à jour de l'état coché dans le menu Préférences
+            document.querySelectorAll('.theme-opt').forEach(btn => {
+                const isSelected = btn.id === `theme-${state.themeMode}`;
+                btn.classList.toggle('bg-slate-100', isSelected && !dark);
+                btn.classList.toggle('dark:bg-slate-800', isSelected && dark);
+                const icon = btn.querySelector('.check-icon');
+                if (icon) icon.classList.toggle('hidden', !isSelected);
+            });
+
+            // Adaptation du socle 3D et de l'éclairage studio
+            if (dark) {
+                pedestalMat.color.setHex(0x1e293b);
+                ambientLight.intensity = 0.5;
+                keyLight.intensity = 1.05;
+                rimLight.intensity = 0.65;
+            } else {
+                pedestalMat.color.setHex(0xe2e8f0);
+                ambientLight.intensity = 0.65;
+                keyLight.intensity = 0.9;
+                rimLight.intensity = 0.4;
+            }
+
+            const canvasEl = document.getElementById('profile-canvas');
+            if (typeof drawProfileEditor === 'function' && canvasEl && canvasEl.width > 0) {
+                drawProfileEditor();
+            }
+        }
+
+        function setTheme(mode, notify = true) {
+            state.themeMode = mode;
+            try { localStorage.setItem('le-ceramiste-theme', mode); } catch (e) {}
+            applyThemeVisuals();
+            document.getElementById('preferences-popover').classList.add('hidden');
+            if (notify) {
+                const labels = { light: 'Thème pâle', dark: 'Thème foncé', auto: 'Thème automatique' };
+                showToast(labels[mode]);
+            }
+        }
+
+        systemDarkMedia.addEventListener('change', () => {
+            if (state.themeMode === 'auto') applyThemeVisuals();
+        });
+
+        const btnPreferences = document.getElementById('btn-preferences');
+        const preferencesPopover = document.getElementById('preferences-popover');
+        btnPreferences.addEventListener('click', (e) => {
+            e.stopPropagation();
+            preferencesPopover.classList.toggle('hidden');
+        });
+        window.addEventListener('click', (e) => {
+            if (!preferencesPopover.contains(e.target) && !btnPreferences.contains(e.target)) {
+                preferencesPopover.classList.add('hidden');
+            }
+        });
+
+        // Groupe principal contenant le vase
+        const vaseGroup = new THREE.Group();
+        scene.add(vaseGroup);
+
+        let vaseMesh = null;
+        const vaseMaterial = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(state.color),
+            roughness: state.roughness,
+            metalness: state.metalness,
+            clearcoat: 0.6,
+            clearcoatRoughness: 0.15,
+            side: THREE.DoubleSide
+        });
+
+        // ==========================================
+        // 3. GÉNÉRATION PROCÉDURALE DE LA GÉOMÉTRIE 3D
+        // ==========================================
+        
+        // Évaluation d'une courbe de Bézier cubique (retourne {x, y} pour un paramètre u dans [0, 1])
+        function evalCubicBezier(p0, c1, c2, p3, u) {
+            const inv = 1 - u;
+            const inv2 = inv * inv;
+            const inv3 = inv2 * inv;
+            const u2 = u * u;
+            const u3 = u2 * u;
+            return {
+                x: inv3 * p0.x + 3 * inv2 * u * c1.x + 3 * inv * u2 * c2.x + u3 * p3.x,
+                y: inv3 * p0.y + 3 * inv2 * u * c1.y + 3 * inv * u2 * c2.y + u3 * p3.y
+            };
+        }
+
+        // Fonction d'évaluation du profil par courbes de Bézier cubiques avec vecteurs tangents
+        function evaluateProfile(t) {
+            const pts = state.points;
+            const n = pts.length - 1;
+            if (n < 1) return 2;
+
+            // Trouver le segment correspondant à la hauteur t (0 à 1)
+            let seg = 0;
+            for (let i = 0; i < n; i++) {
+                if (t >= pts[i].y && t <= pts[i + 1].y) {
+                    seg = i;
+                    break;
+                }
+                if (i === n - 1) seg = n - 1;
+            }
+
+            const p0 = pts[seg];
+            const p3 = pts[seg + 1];
+            const c1 = { x: p0.x + p0.hOut.x, y: p0.y + p0.hOut.y };
+            const c2 = { x: p3.x + p3.hIn.x,  y: p3.y + p3.hIn.y };
+
+            // Recherche par dichotomie du paramètre u de Bézier tel que BezierY(u) == t
+            let low = 0, high = 1, u = 0.5;
+            for (let iter = 0; iter < 14; iter++) {
+                u = (low + high) * 0.5;
+                const by = evalCubicBezier(p0, c1, c2, p3, u).y;
+                if (by < t) low = u;
+                else high = u;
+            }
+
+            const x = evalCubicBezier(p0, c1, c2, p3, u).x;
+
+            // Conversion en unités 3D (rayon max ~ 8.5)
+            return Math.max(0.4, x * 8.5);
+        }
+
+        // Calcul du motif en relief selon les coordonnées (u = angle normalisé 0..1, v = hauteur 0..1)
+        function evaluatePattern(u, v, twistRad) {
+            if (state.patternType === 'none' || state.patternAmp === 0) return 0;
+
+            // Atténuation douce tout en bas et tout en haut pour un bord propre
+            const edgeFade = Math.sin(Math.min(1, v * 12) * Math.PI * 0.5) * Math.sin(Math.min(1, (1 - v) * 12) * Math.PI * 0.5);
+            const amp = state.patternAmp * edgeFade;
+            const angle = u * Math.PI * 2;
+            const fx = Math.round(state.patternFreqX);
+            const fy = state.patternFreqY;
+
+            switch (state.patternType) {
+                case 'ribs':
+                    // Cannelures verticales suivant la torsion
+                    return Math.cos(angle * fx) * amp * 0.6;
+                
+                case 'waves':
+                    // Ondes horizontales
+                    return Math.sin(v * Math.PI * fy) * amp * 0.6;
+
+                case 'diamond':
+                    // Motif croisillon / diamant
+                    const d1 = Math.sin(angle * fx + v * Math.PI * fy);
+                    const d2 = Math.sin(angle * fx - v * Math.PI * fy);
+                    return (d1 * d2) * amp * 0.8;
+
+                case 'cellular':
+                    // Motif organique de type Voronoï / alvéoles douces
+                    const c1 = Math.sin(angle * fx + Math.sin(v * Math.PI * fy * 0.5) * 1.5);
+                    const c2 = Math.cos(v * Math.PI * fy + Math.cos(angle * fx * 0.5) * 1.5);
+                    return Math.abs(c1 + c2) * 0.5 * amp;
+
+                default:
+                    return 0;
+            }
+        }
+
+        function rebuildVase() {
+            const radSegs = state.radialSegments;
+            const hSegs = state.heightSegments;
+            const H = state.height;
+            const wall = state.thickness;
+            const maxTwist = (state.twistAngle * Math.PI) / 180;
+
+            const vertices = [];
+            const indices = [];
+            const uvs = [];
+
+            const ringStride = radSegs + 1;
+
+            // 1. PAROI EXTÉRIEURE (de bas en haut : j = 0 .. hSegs)
+            for (let j = 0; j <= hSegs; j++) {
+                const v = j / hSegs;
+                const y = v * H;
+                const baseR = evaluateProfile(v);
+                const twist = v * maxTwist;
+
+                for (let i = 0; i <= radSegs; i++) {
+                    const u = i / radSegs;
+                    const theta = u * Math.PI * 2 + twist;
+                    const disp = evaluatePattern(u, v, twist);
+                    const r = Math.max(0.3, baseR + disp);
+
+                    vertices.push(Math.cos(theta) * r, y, Math.sin(theta) * r);
+                    uvs.push(u, v);
+                }
+            }
+
+            // 2. PAROI INTÉRIEURE (de haut en bas pour fermer le rebord supérieur)
+            const innerStartRing = hSegs + 1;
+            const bottomFloorV = Math.min(0.15, (wall * 1.2) / H); // Épaisseur du fond
+
+            for (let j = 0; j <= hSegs; j++) {
+                // v va de 1 (sommet) jusqu'au fond intérieur (bottomFloorV)
+                const rawV = 1 - (j / hSegs);
+                const v = bottomFloorV + rawV * (1 - bottomFloorV);
+                const y = v * H;
+                const baseR = evaluateProfile(v);
+                const twist = v * maxTwist;
+
+                for (let i = 0; i <= radSegs; i++) {
+                    const u = i / radSegs;
+                    const theta = u * Math.PI * 2 + twist;
+                    // L'intérieur reste plus lisse pour faciliter l'impression 3D et le nettoyage
+                    const disp = evaluatePattern(u, v, twist) * 0.25;
+                    const r = Math.max(0.15, baseR - wall + disp);
+
+                    vertices.push(Math.cos(theta) * r, y, Math.sin(theta) * r);
+                    uvs.push(u, v);
+                }
+            }
+
+            // Génération des faces (triangles) reliant extérieur -> rebord -> intérieur
+            const totalRings = (hSegs + 1) * 2 - 1;
+            for (let j = 0; j < totalRings; j++) {
+                for (let i = 0; i < radSegs; i++) {
+                    const a = j * ringStride + i;
+                    const b = a + 1;
+                    const c = (j + 1) * ringStride + i;
+                    const d = c + 1;
+
+                    indices.push(a, c, b);
+                    indices.push(b, c, d);
+                }
+            }
+
+            // 3. FOND EXTÉRIEUR (y = 0)
+            const outerBottomCenterIdx = vertices.length / 3;
+            vertices.push(0, 0, 0);
+            uvs.push(0.5, 0.5);
+            for (let i = 0; i < radSegs; i++) {
+                indices.push(outerBottomCenterIdx, i, i + 1);
+            }
+
+            // 4. FOND INTÉRIEUR (y = bottomFloorV * H)
+            const innerBottomCenterIdx = vertices.length / 3;
+            vertices.push(0, bottomFloorV * H, 0);
+            uvs.push(0.5, 0.5);
+            const lastInnerRingStart = totalRings * ringStride;
+            for (let i = 0; i < radSegs; i++) {
+                indices.push(innerBottomCenterIdx, lastInnerRingStart + i + 1, lastInnerRingStart + i);
+            }
+
+            // Construction du BufferGeometry
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            geometry.setIndex(indices);
+            geometry.computeVertexNormals();
+
+            if (vaseMesh) {
+                vaseMesh.geometry.dispose();
+                vaseMesh.geometry = geometry;
+            } else {
+                vaseMesh = new THREE.Mesh(geometry, vaseMaterial);
+                vaseMesh.castShadow = true;
+                vaseMesh.receiveShadow = true;
+                vaseGroup.add(vaseMesh);
+            }
+        }
+
+        // ==========================================
+        // 4. ÉDITEUR DE SILHOUETTE 2D INTERACTIF (VECTORIEL)
+        // ==========================================
+        const profileCanvas = document.getElementById('profile-canvas');
+        const ctx = profileCanvas.getContext('2d');
+        // dragTarget = { type: 'anchor' | 'hIn' | 'hOut', index: number } | null
+        let dragTarget = null;
+        let selectedAnchorIdx = 1;
+
+        // Initialisation immédiate du thème sauvegardé ou automatique
+        try {
+            const savedTheme = localStorage.getItem('le-ceramiste-theme');
+            if (savedTheme && ['light', 'dark', 'auto'].includes(savedTheme)) {
+                state.themeMode = savedTheme;
+            }
+        } catch (e) {}
+        applyThemeVisuals();
+
+        function resizeProfileCanvas() {
+            const rect = profileCanvas.parentElement.getBoundingClientRect();
+            profileCanvas.width = rect.width * window.devicePixelRatio;
+            profileCanvas.height = rect.height * window.devicePixelRatio;
+            ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+            drawProfileEditor();
+        }
+
+        function normToCanvas(nx, ny, w, h) {
+            const padX = 24, padY = 18;
+            const drawW = w - padX * 2;
+            const drawH = h - padY * 2;
+            const centerX = w / 2;
+            return {
+                x: centerX + nx * (drawW * 0.48),
+                y: (h - padY) - ny * drawH
+            };
+        }
+
+        function drawProfileEditor() {
+            const w = profileCanvas.parentElement.clientWidth;
+            const h = profileCanvas.parentElement.clientHeight;
+            ctx.clearRect(0, 0, w, h);
+
+            const padX = 24;
+            const padY = 18;
+            const drawW = w - padX * 2;
+            const drawH = h - padY * 2;
+            const centerX = w / 2;
+
+            // Grille de fond
+            ctx.strokeStyle = state.isDark ? '#1e293b' : '#e2e8f0';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = padY + (drawH / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(padX, y);
+                ctx.lineTo(w - padX, y);
+                ctx.stroke();
+            }
+
+            // Axe central de symétrie
+            ctx.strokeStyle = state.isDark ? '#475569' : '#94a3b8';
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(centerX, padY - 6);
+            ctx.lineTo(centerX, h - padY + 6);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Dessin de la silhouette complète (symétrique) via les courbes de Bézier
+            const stepsPerSeg = 24;
+            ctx.fillStyle = state.isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.12)';
+            ctx.strokeStyle = '#3b82f6';
+            ctx.lineWidth = 2.5;
+
+            ctx.beginPath();
+            // Côté droit (courbe de Bézier exacte)
+            for (let seg = 0; seg < state.points.length - 1; seg++) {
+                const p0 = state.points[seg];
+                const p3 = state.points[seg + 1];
+                const c1 = { x: p0.x + p0.hOut.x, y: p0.y + p0.hOut.y };
+                const c2 = { x: p3.x + p3.hIn.x,  y: p3.y + p3.hIn.y };
+                for (let s = 0; s <= stepsPerSeg; s++) {
+                    const u = s / stepsPerSeg;
+                    const pt = evalCubicBezier(p0, c1, c2, p3, u);
+                    const cPos = normToCanvas(pt.x, pt.y, w, h);
+                    if (seg === 0 && s === 0) ctx.moveTo(cPos.x, cPos.y);
+                    else ctx.lineTo(cPos.x, cPos.y);
+                }
+            }
+            // Côté gauche (miroir visuel)
+            for (let seg = state.points.length - 2; seg >= 0; seg--) {
+                const p0 = state.points[seg];
+                const p3 = state.points[seg + 1];
+                const c1 = { x: p0.x + p0.hOut.x, y: p0.y + p0.hOut.y };
+                const c2 = { x: p3.x + p3.hIn.x,  y: p3.y + p3.hIn.y };
+                for (let s = stepsPerSeg; s >= 0; s--) {
+                    const u = s / stepsPerSeg;
+                    const pt = evalCubicBezier(p0, c1, c2, p3, u);
+                    const cPos = normToCanvas(-pt.x, pt.y, w, h);
+                    ctx.lineTo(cPos.x, cPos.y);
+                }
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            // Ligne active droite plus marquée
+            ctx.beginPath();
+            for (let seg = 0; seg < state.points.length - 1; seg++) {
+                const p0 = state.points[seg];
+                const p3 = state.points[seg + 1];
+                const c1 = { x: p0.x + p0.hOut.x, y: p0.y + p0.hOut.y };
+                const c2 = { x: p3.x + p3.hIn.x,  y: p3.y + p3.hIn.y };
+                for (let s = 0; s <= stepsPerSeg; s++) {
+                    const u = s / stepsPerSeg;
+                    const pt = evalCubicBezier(p0, c1, c2, p3, u);
+                    const cPos = normToCanvas(pt.x, pt.y, w, h);
+                    if (seg === 0 && s === 0) ctx.moveTo(cPos.x, cPos.y);
+                    else ctx.lineTo(cPos.x, cPos.y);
+                }
+            }
+            ctx.stroke();
+
+            // Dessin des vecteurs (tangentes) et des points d'ancrage
+            state.points.forEach((pt, idx) => {
+                const anchorPos = normToCanvas(pt.x, pt.y, w, h);
+                const isSelected = selectedAnchorIdx === idx;
+
+                if (state.showVectors) {
+                    // Poignée entrante (hIn) pour les points > 0
+                    if (idx > 0) {
+                        const hInPos = normToCanvas(pt.x + pt.hIn.x, pt.y + pt.hIn.y, w, h);
+                        ctx.strokeStyle = isSelected ? '#f59e0b' : 'rgba(245, 158, 11, 0.55)';
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.moveTo(anchorPos.x, anchorPos.y);
+                        ctx.lineTo(hInPos.x, hInPos.y);
+                        ctx.stroke();
+
+                        const isDraggingHIn = dragTarget && dragTarget.type === 'hIn' && dragTarget.index === idx;
+                        ctx.beginPath();
+                        ctx.arc(hInPos.x, hInPos.y, isDraggingHIn ? 5.5 : 4, 0, Math.PI * 2);
+                        ctx.fillStyle = isDraggingHIn ? '#d97706' : '#f59e0b';
+                        ctx.fill();
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    }
+
+                    // Poignée sortante (hOut) pour les points < dernier
+                    if (idx < state.points.length - 1) {
+                        const hOutPos = normToCanvas(pt.x + pt.hOut.x, pt.y + pt.hOut.y, w, h);
+                        ctx.strokeStyle = isSelected ? '#f59e0b' : 'rgba(245, 158, 11, 0.55)';
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.moveTo(anchorPos.x, anchorPos.y);
+                        ctx.lineTo(hOutPos.x, hOutPos.y);
+                        ctx.stroke();
+
+                        const isDraggingHOut = dragTarget && dragTarget.type === 'hOut' && dragTarget.index === idx;
+                        ctx.beginPath();
+                        ctx.arc(hOutPos.x, hOutPos.y, isDraggingHOut ? 5.5 : 4, 0, Math.PI * 2);
+                        ctx.fillStyle = isDraggingHOut ? '#d97706' : '#f59e0b';
+                        ctx.fill();
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    }
+                }
+
+                // Point d'ancrage principal
+                const isDraggingAnchor = dragTarget && dragTarget.type === 'anchor' && dragTarget.index === idx;
+                ctx.beginPath();
+                ctx.arc(anchorPos.x, anchorPos.y, isDraggingAnchor ? 7 : 5.5, 0, Math.PI * 2);
+                ctx.fillStyle = isDraggingAnchor ? '#2563eb' : (isSelected ? '#3b82f6' : (state.isDark ? '#0f172a' : '#ffffff'));
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = state.isDark ? '#f8fafc' : '#0f172a';
+                ctx.stroke();
+            });
+        }
+
+        function getPointerPos2D(e) {
+            const rect = profileCanvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top,
+                w: rect.width,
+                h: rect.height
+            };
+        }
+
+        function handleProfileDown(e) {
+            const pos = getPointerPos2D(e);
+            let bestTarget = null;
+            let minDist = 18;
+
+            // 1. Tester d'abord les poignées vectorielles (prioritaires pour pouvoir les tirer facilement)
+            if (state.showVectors) {
+                state.points.forEach((pt, idx) => {
+                    if (idx > 0) {
+                        const hInPos = normToCanvas(pt.x + pt.hIn.x, pt.y + pt.hIn.y, pos.w, pos.h);
+                        const dist = Math.hypot(pos.x - hInPos.x, pos.y - hInPos.y);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            bestTarget = { type: 'hIn', index: idx };
+                        }
+                    }
+                    if (idx < state.points.length - 1) {
+                        const hOutPos = normToCanvas(pt.x + pt.hOut.x, pt.y + pt.hOut.y, pos.w, pos.h);
+                        const dist = Math.hypot(pos.x - hOutPos.x, pos.y - hOutPos.y);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            bestTarget = { type: 'hOut', index: idx };
+                        }
+                    }
+                });
+            }
+
+            // 2. Tester ensuite les points d'ancrage principaux
+            if (!bestTarget) {
+                minDist = 20;
+                state.points.forEach((pt, idx) => {
+                    const aPos = normToCanvas(pt.x, pt.y, pos.w, pos.h);
+                    const dist = Math.hypot(pos.x - aPos.x, pos.y - aPos.y);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        bestTarget = { type: 'anchor', index: idx };
+                    }
+                });
+            }
+
+            if (bestTarget) {
+                dragTarget = bestTarget;
+                selectedAnchorIdx = bestTarget.index;
+                drawProfileEditor();
+                if (e.cancelable) e.preventDefault();
+            }
+        }
+
+        function handleProfileMove(e) {
+            if (!dragTarget) return;
+            if (e.cancelable) e.preventDefault();
+
+            const pos = getPointerPos2D(e);
+            const padX = 24, padY = 18;
+            const drawW = pos.w - padX * 2;
+            const drawH = pos.h - padY * 2;
+            const centerX = pos.w / 2;
+
+            const normX = (pos.x - centerX) / (drawW * 0.48);
+            const normY = ((pos.h - padY) - pos.y) / drawH;
+            const pt = state.points[dragTarget.index];
+
+            if (dragTarget.type === 'anchor') {
+                // Déplacer le point d'ancrage
+                pt.x = Math.max(0.12, Math.min(0.95, normX));
+
+                if (dragTarget.index > 0 && dragTarget.index < state.points.length - 1) {
+                    const minY = state.points[dragTarget.index - 1].y + 0.06;
+                    const maxY = state.points[dragTarget.index + 1].y - 0.06;
+                    pt.y = Math.max(minY, Math.min(maxY, normY));
+                }
+            } else if (dragTarget.type === 'hOut') {
+                // Tirer le vecteur sortant
+                const dx = Math.max(-0.45, Math.min(0.45, normX - pt.x));
+                const maxSegY = (state.points[dragTarget.index + 1].y - pt.y) * 0.95;
+                const dy = Math.max(0.0, Math.min(maxSegY, normY - pt.y));
+                pt.hOut = { x: dx, y: dy };
+
+                // Miroir fluide (symétrie de tangente) sauf si la touche Shift/Alt est enfoncée pour un angle vif
+                if (!e.shiftKey && !e.altKey && dragTarget.index > 0) {
+                    const prevMaxY = (pt.y - state.points[dragTarget.index - 1].y) * 0.95;
+                    const lenOut = Math.hypot(dx, dy) || 0.001;
+                    const lenIn = Math.hypot(pt.hIn.x, pt.hIn.y);
+                    const scale = lenIn / lenOut;
+                    pt.hIn = {
+                        x: Math.max(-0.45, Math.min(0.45, -dx * scale)),
+                        y: Math.max(-prevMaxY, Math.min(0.0, -dy * scale))
+                    };
+                }
+            } else if (dragTarget.type === 'hIn') {
+                // Tirer le vecteur entrant
+                const dx = Math.max(-0.45, Math.min(0.45, normX - pt.x));
+                const minSegY = -(pt.y - state.points[dragTarget.index - 1].y) * 0.95;
+                const dy = Math.max(minSegY, Math.min(0.0, normY - pt.y));
+                pt.hIn = { x: dx, y: dy };
+
+                // Miroir fluide vers hOut sauf si Shift/Alt est maintenu
+                if (!e.shiftKey && !e.altKey && dragTarget.index < state.points.length - 1) {
+                    const nextMaxY = (state.points[dragTarget.index + 1].y - pt.y) * 0.95;
+                    const lenIn = Math.hypot(dx, dy) || 0.001;
+                    const lenOut = Math.hypot(pt.hOut.x, pt.hOut.y);
+                    const scale = lenOut / lenIn;
+                    pt.hOut = {
+                        x: Math.max(-0.45, Math.min(0.45, -dx * scale)),
+                        y: Math.max(0.0, Math.min(nextMaxY, -dy * scale))
+                    };
+                }
+            }
+
+            drawProfileEditor();
+            rebuildVase();
+        }
+
+        function handleProfileUp() {
+            if (dragTarget) {
+                dragTarget = null;
+                drawProfileEditor();
+            }
+        }
+
+        profileCanvas.addEventListener('mousedown', handleProfileDown);
+        window.addEventListener('mousemove', handleProfileMove);
+        window.addEventListener('mouseup', handleProfileUp);
+
+        profileCanvas.addEventListener('touchstart', handleProfileDown, { passive: false });
+        window.addEventListener('touchmove', handleProfileMove, { passive: false });
+        window.addEventListener('touchend', handleProfileUp);
+
+        // Afficher / masquer les poignées vectorielles
+        document.getElementById('btn-toggle-vectors').addEventListener('click', (e) => {
+            state.showVectors = !state.showVectors;
+            e.currentTarget.classList.toggle('text-amber-600', state.showVectors);
+            e.currentTarget.classList.toggle('text-slate-400', !state.showVectors);
+            drawProfileEditor();
+        });
+
+        // Ajouter / Supprimer un point de contrôle avec ses vecteurs
+        document.getElementById('btn-add-point').addEventListener('click', () => {
+            if (state.points.length >= 9) {
+                showToast("Maximum de 9 points atteint");
+                return;
+            }
+            // Insérer un point au milieu du plus grand intervalle vertical
+            let maxGap = 0, insertIdx = 0;
+            for (let i = 0; i < state.points.length - 1; i++) {
+                const gap = state.points[i + 1].y - state.points[i].y;
+                if (gap > maxGap) {
+                    maxGap = gap;
+                    insertIdx = i;
+                }
+            }
+            const p0 = state.points[insertIdx];
+            const p3 = state.points[insertIdx + 1];
+            const c1 = { x: p0.x + p0.hOut.x, y: p0.y + p0.hOut.y };
+            const c2 = { x: p3.x + p3.hIn.x,  y: p3.y + p3.hIn.y };
+            const midPt = evalCubicBezier(p0, c1, c2, p3, 0.5);
+            const hSpan = (p3.y - p0.y) * 0.22;
+
+            state.points.splice(insertIdx + 1, 0, {
+                x: midPt.x,
+                y: midPt.y,
+                hIn: { x: 0, y: -hSpan },
+                hOut: { x: 0, y: hSpan }
+            });
+            selectedAnchorIdx = insertIdx + 1;
+            drawProfileEditor();
+            rebuildVase();
+        });
+
+        document.getElementById('btn-remove-point').addEventListener('click', () => {
+            if (state.points.length <= 3) {
+                showToast("Minimum de 3 points requis");
+                return;
+            }
+            // Supprimer l'avant-dernier point
+            state.points.splice(state.points.length - 2, 1);
+            selectedAnchorIdx = Math.min(selectedAnchorIdx, state.points.length - 1);
+            drawProfileEditor();
+            rebuildVase();
+        });
+
+        // ==========================================
+        // 5. CONTRÔLES UI & PRESETS
+        // ==========================================
+        function switchTab(tabName) {
+            ['silhouette', 'patterns', 'material'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const panel = document.getElementById(`panel-${t}`);
+                if (t === tabName) {
+                    btn.className = "tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 bg-slate-900 dark:bg-blue-600 text-white shadow-sm transition";
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = "tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition";
+                    panel.classList.add('hidden');
+                }
+            });
+            if (tabName === 'silhouette') setTimeout(resizeProfileCanvas, 10);
+        }
+
+        // Liaison des sliders
+        document.getElementById('ctrl-height').addEventListener('input', (e) => {
+            state.height = parseFloat(e.target.value);
+            document.getElementById('val-height').textContent = state.height.toFixed(1) + ' cm';
+            rebuildVase();
+        });
+
+        document.getElementById('ctrl-thickness').addEventListener('input', (e) => {
+            const mm = parseFloat(e.target.value);
+            state.thickness = mm * 0.1;
+            document.getElementById('val-thickness').textContent = mm.toFixed(1) + ' mm';
+            rebuildVase();
+        });
+
+        document.getElementById('ctrl-sides').addEventListener('input', (e) => {
+            state.radialSegments = parseInt(e.target.value);
+            document.getElementById('val-sides').textContent = state.radialSegments;
+            rebuildVase();
+        });
+
+        document.getElementById('ctrl-twist').addEventListener('input', (e) => {
+            state.twistAngle = parseInt(e.target.value);
+            document.getElementById('val-twist').textContent = state.twistAngle + '°';
+            rebuildVase();
+        });
+
+        function setPatternType(type) {
+            state.patternType = type;
+            document.querySelectorAll('.pat-btn').forEach(btn => {
+                btn.className = "pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition" + (btn.id === 'pat-cellular' ? ' col-span-2' : '');
+            });
+            const activeBtn = document.getElementById(`pat-${type}`);
+            activeBtn.className = "pat-btn py-2 px-3 rounded-xl border border-slate-900 dark:border-blue-600 bg-slate-900 dark:bg-blue-600 text-white text-xs font-medium transition" + (type === 'cellular' ? ' col-span-2' : '');
+
+            const patControls = document.getElementById('pattern-controls');
+            if (type === 'none') {
+                patControls.classList.add('opacity-50', 'pointer-events-none');
+            } else {
+                patControls.classList.remove('opacity-50', 'pointer-events-none');
+            }
+            rebuildVase();
+        }
+
+        document.getElementById('ctrl-pat-amp').addEventListener('input', (e) => {
+            state.patternAmp = parseFloat(e.target.value);
+            document.getElementById('val-pat-amp').textContent = state.patternAmp.toFixed(2);
+            rebuildVase();
+        });
+
+        document.getElementById('ctrl-pat-freq-x').addEventListener('input', (e) => {
+            state.patternFreqX = parseInt(e.target.value);
+            document.getElementById('val-pat-freq-x').textContent = state.patternFreqX;
+            rebuildVase();
+        });
+
+        document.getElementById('ctrl-pat-freq-y').addEventListener('input', (e) => {
+            state.patternFreqY = parseInt(e.target.value);
+            document.getElementById('val-pat-freq-y').textContent = state.patternFreqY;
+            rebuildVase();
+        });
+
+        // Matériaux et couleurs
+        function setMaterialPreset(preset) {
+            state.materialType = preset;
+            document.querySelectorAll('.mat-btn').forEach(btn => {
+                btn.className = "mat-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-left transition";
+            });
+            document.getElementById(`mat-${preset}`).className = "mat-btn p-3 rounded-xl border border-slate-900 dark:border-blue-600 bg-slate-900 dark:bg-blue-600 text-white text-left transition";
+
+            vaseMaterial.transparent = false;
+            vaseMaterial.opacity = 1.0;
+
+            if (preset === 'ceramic') {
+                vaseMaterial.roughness = 0.2;
+                vaseMaterial.metalness = 0.05;
+                vaseMaterial.clearcoat = 0.75;
+            } else if (preset === 'terracotta') {
+                vaseMaterial.roughness = 0.85;
+                vaseMaterial.metalness = 0.0;
+                vaseMaterial.clearcoat = 0.0;
+                setColor('#c26d53');
+            } else if (preset === 'glass') {
+                vaseMaterial.roughness = 0.08;
+                vaseMaterial.metalness = 0.1;
+                vaseMaterial.clearcoat = 1.0;
+                vaseMaterial.transparent = true;
+                vaseMaterial.opacity = 0.72;
+            } else if (preset === 'gold') {
+                vaseMaterial.roughness = 0.28;
+                vaseMaterial.metalness = 0.88;
+                vaseMaterial.clearcoat = 0.2;
+                setColor('#d4af37');
+            }
+
+            document.getElementById('ctrl-roughness').value = vaseMaterial.roughness;
+            document.getElementById('val-roughness').textContent = vaseMaterial.roughness.toFixed(2);
+        }
+
+        function setColor(hex) {
+            state.color = hex;
+            vaseMaterial.color.set(hex);
+            document.getElementById('ctrl-color').value = hex;
+        }
+
+        document.getElementById('ctrl-color').addEventListener('input', (e) => {
+            setColor(e.target.value);
+        });
+
+        document.getElementById('ctrl-roughness').addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            vaseMaterial.roughness = val;
+            document.getElementById('val-roughness').textContent = val.toFixed(2);
+        });
+
+        // Presets de Vases (avec vecteurs adaptés)
+        function applyPreset(name) {
+            if (name === 'amphora') {
+                state.points = [
+                    { x: 0.32, y: 0.0,  hIn: { x: 0, y: -0.05 }, hOut: { x: 0.18, y: 0.12 } },
+                    { x: 0.72, y: 0.38, hIn: { x: 0.0, y: -0.14 }, hOut: { x: 0.0, y: 0.12 } },
+                    { x: 0.56, y: 0.68, hIn: { x: 0.10, y: -0.08 }, hOut: { x: -0.12, y: 0.08 } },
+                    { x: 0.25, y: 0.85, hIn: { x: -0.02, y: -0.06 }, hOut: { x: 0.02, y: 0.06 } },
+                    { x: 0.36, y: 1.0,  hIn: { x: -0.05, y: -0.05 }, hOut: { x: 0, y: 0.05 } }
+                ];
+                state.height = 17;
+                state.radialSegments = 96;
+                state.twistAngle = 0;
+                setPatternType('none');
+                setMaterialPreset('terracotta');
+            } else if (name === 'nordic') {
+                state.points = [
+                    { x: 0.45, y: 0.0,  hIn: { x: 0, y: -0.05 }, hOut: { x: 0.08, y: 0.15 } },
+                    { x: 0.52, y: 0.45, hIn: { x: 0.02, y: -0.15 }, hOut: { x: -0.02, y: 0.14 } },
+                    { x: 0.26, y: 0.78, hIn: { x: 0.0, y: -0.10 }, hOut: { x: 0.0, y: 0.08 } },
+                    { x: 0.28, y: 1.0,  hIn: { x: -0.01, y: -0.08 }, hOut: { x: 0, y: 0.05 } }
+                ];
+                state.height = 18;
+                state.radialSegments = 96;
+                state.twistAngle = 0;
+                setPatternType('waves');
+                state.patternAmp = 0.2;
+                state.patternFreqY = 24;
+                setMaterialPreset('ceramic');
+                setColor('#f8fafc');
+            } else if (name === 'spiral') {
+                state.points = [
+                    { x: 0.38, y: 0.0, hIn: { x: 0, y: -0.05 }, hOut: { x: 0.15, y: 0.18 } },
+                    { x: 0.62, y: 0.5, hIn: { x: 0.0, y: -0.18 }, hOut: { x: 0.0, y: 0.18 } },
+                    { x: 0.42, y: 1.0, hIn: { x: 0.12, y: -0.18 }, hOut: { x: 0, y: 0.05 } }
+                ];
+                state.height = 16;
+                state.radialSegments = 110;
+                state.twistAngle = 140;
+                setPatternType('ribs');
+                state.patternAmp = 0.35;
+                state.patternFreqX = 18;
+                setMaterialPreset('ceramic');
+                setColor('#647b6c');
+            } else if (name === 'origami') {
+                state.points = [
+                    { x: 0.42, y: 0.0,  hIn: { x: 0, y: 0 }, hOut: { x: 0.0, y: 0.0 } },
+                    { x: 0.74, y: 0.45, hIn: { x: 0.0, y: 0.0 }, hOut: { x: 0.0, y: 0.0 } },
+                    { x: 0.35, y: 0.82, hIn: { x: 0.0, y: 0.0 }, hOut: { x: 0.0, y: 0.0 } },
+                    { x: 0.44, y: 1.0,  hIn: { x: 0.0, y: 0.0 }, hOut: { x: 0, y: 0 } }
+                ];
+                state.height = 15.5;
+                state.radialSegments = 8;
+                state.twistAngle = 45;
+                setPatternType('none');
+                setMaterialPreset('ceramic');
+                setColor('#2c4c69');
+            } else if (name === 'organic') {
+                state.points = [
+                    { x: 0.36, y: 0.0,  hIn: { x: 0, y: -0.05 }, hOut: { x: 0.22, y: 0.10 } },
+                    { x: 0.66, y: 0.3,  hIn: { x: 0.02, y: -0.12 }, hOut: { x: -0.02, y: 0.12 } },
+                    { x: 0.48, y: 0.65, hIn: { x: -0.05, y: -0.12 }, hOut: { x: 0.05, y: 0.12 } },
+                    { x: 0.58, y: 1.0,  hIn: { x: 0.12, y: -0.12 }, hOut: { x: 0, y: 0.05 } }
+                ];
+                state.height = 16;
+                state.radialSegments = 100;
+                state.twistAngle = 35;
+                setPatternType('cellular');
+                state.patternAmp = 0.35;
+                state.patternFreqX = 14;
+                state.patternFreqY = 12;
+                setMaterialPreset('gold');
+            }
+
+            // Synchroniser les sliders UI
+            document.getElementById('ctrl-height').value = state.height;
+            document.getElementById('val-height').textContent = state.height.toFixed(1) + ' cm';
+            document.getElementById('ctrl-sides').value = state.radialSegments;
+            document.getElementById('val-sides').textContent = state.radialSegments;
+            document.getElementById('ctrl-twist').value = state.twistAngle;
+            document.getElementById('val-twist').textContent = state.twistAngle + '°';
+            document.getElementById('ctrl-pat-amp').value = state.patternAmp;
+            document.getElementById('val-pat-amp').textContent = state.patternAmp.toFixed(2);
+            document.getElementById('ctrl-pat-freq-x').value = state.patternFreqX;
+            document.getElementById('val-pat-freq-x').textContent = state.patternFreqX;
+            document.getElementById('ctrl-pat-freq-y').value = state.patternFreqY;
+            document.getElementById('val-pat-freq-y').textContent = state.patternFreqY;
+
+            drawProfileEditor();
+            rebuildVase();
+            showToast("Modèle chargé");
+        }
+
+        // ==========================================
+        // 6. CONTRÔLES CAMÉRA 3D (SOURIS & TACTILE)
+        // ==========================================
+        let isDragging3D = false;
+        let prevMouse = { x: 0, y: 0 };
+        let spherical = { radius: 34, theta: 0.4, phi: 1.15 };
+
+        function updateCameraPosition() {
+            // Centrer verticalement sur la moitié de la hauteur du vase
+            const targetY = state.height * 0.48;
+            camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+            camera.position.y = targetY + spherical.radius * Math.cos(spherical.phi);
+            camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+            camera.lookAt(0, targetY, 0);
+        }
+
+        container.addEventListener('mousedown', (e) => {
+            isDragging3D = true;
+            prevMouse = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging3D) return;
+            const dx = e.clientX - prevMouse.x;
+            const dy = e.clientY - prevMouse.y;
+            spherical.theta -= dx * 0.008;
+            spherical.phi = Math.max(0.2, Math.min(Math.PI * 0.49, spherical.phi - dy * 0.008));
+            prevMouse = { x: e.clientX, y: e.clientY };
+            updateCameraPosition();
+        });
+
+        window.addEventListener('mouseup', () => isDragging3D = false);
+
+        container.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            spherical.radius = Math.max(15, Math.min(60, spherical.radius + e.deltaY * 0.02));
+            updateCameraPosition();
+        }, { passive: false });
+
+        // Support tactile pour la scène 3D
+        let initialPinchDist = null;
+        container.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                isDragging3D = true;
+                prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            } else if (e.touches.length === 2) {
+                initialPinchDist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+            }
+        }, { passive: true });
+
+        container.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 1 && isDragging3D) {
+                const dx = e.touches[0].clientX - prevMouse.x;
+                const dy = e.touches[0].clientY - prevMouse.y;
+                spherical.theta -= dx * 0.01;
+                spherical.phi = Math.max(0.2, Math.min(Math.PI * 0.49, spherical.phi - dy * 0.01));
+                prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                updateCameraPosition();
+            } else if (e.touches.length === 2 && initialPinchDist) {
+                const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                const diff = initialPinchDist - dist;
+                spherical.radius = Math.max(15, Math.min(60, spherical.radius + diff * 0.05));
+                initialPinchDist = dist;
+                updateCameraPosition();
+            }
+        }, { passive: true });
+
+        container.addEventListener('touchend', () => {
+            isDragging3D = false;
+            initialPinchDist = null;
+        });
+
+        // Boutons flottants caméra
+        document.getElementById('btn-auto-rotate').addEventListener('click', (e) => {
+            state.autoRotate = !state.autoRotate;
+            e.currentTarget.classList.toggle('text-blue-600', state.autoRotate);
+            showToast(state.autoRotate ? "Rotation auto activée" : "Rotation auto désactivée");
+        });
+
+        document.getElementById('btn-wireframe').addEventListener('click', (e) => {
+            state.wireframe = !state.wireframe;
+            vaseMaterial.wireframe = state.wireframe;
+            e.currentTarget.classList.toggle('text-blue-600', state.wireframe);
+        });
+
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+            spherical = { radius: 34, theta: 0.4, phi: 1.15 };
+            updateCameraPosition();
+        });
+
+        // ==========================================
+        // 7. EXPORTATION STL POUR IMPRESSION 3D
+        // ==========================================
+        function exportSTL() {
+            if (!vaseMesh) return;
+            const geo = vaseMesh.geometry;
+            const pos = geo.attributes.position;
+            const idx = geo.index;
+
+            let stl = "solid vase_3d\n";
+            const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+            const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+
+            for (let i = 0; i < idx.count; i += 3) {
+                vA.fromBufferAttribute(pos, idx.getX(i));
+                vB.fromBufferAttribute(pos, idx.getX(i + 1));
+                vC.fromBufferAttribute(pos, idx.getX(i + 2));
+
+                cb.subVectors(vC, vB);
+                ab.subVectors(vA, vB);
+                cb.cross(ab).normalize();
+
+                stl += `  facet normal ${cb.x.toFixed(5)} ${cb.y.toFixed(5)} ${cb.z.toFixed(5)}\n`;
+                stl += `    outer loop\n`;
+                stl += `      vertex ${vA.x.toFixed(4)} ${vA.y.toFixed(4)} ${vA.z.toFixed(4)}\n`;
+                stl += `      vertex ${vB.x.toFixed(4)} ${vB.y.toFixed(4)} ${vB.z.toFixed(4)}\n`;
+                stl += `      vertex ${vC.x.toFixed(4)} ${vC.y.toFixed(4)} ${vC.z.toFixed(4)}\n`;
+                stl += `    endloop\n`;
+                stl += `  endfacet\n`;
+            }
+            stl += "endsolid vase_3d\n";
+
+            const blob = new Blob([stl], { type: 'application/sla' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'mon-vase-3d.stl';
+            link.click();
+            URL.revokeObjectURL(url);
+            showToast("Fichier STL téléchargé !");
+        }
+
+        // Notification toast
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2400);
+        }
+
+        // ==========================================
+        // 8. BOUCLE DE RENDU & REDIMENSIONNEMENT
+        // ==========================================
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            resizeProfileCanvas();
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (state.autoRotate && !isDragging3D) {
+                spherical.theta += 0.004;
+                updateCameraPosition();
+            }
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            resizeProfileCanvas();
+            rebuildVase();
+            updateCameraPosition();
+            animate();
+        };
+    </script>
+</body>
+</html>
