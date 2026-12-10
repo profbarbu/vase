@@ -151,24 +151,21 @@
     <main class="relative flex-1 h-[54vh] md:h-full bg-gradient-to-b from-[#F8F7F4] via-[#EFECE6] to-[#E5E0D8] dark:from-[#18181B] dark:via-[#141416] dark:to-[#0D0D0F] overflow-hidden transition-colors duration-300">
         
         <!-- Barre d'outils supérieure flottante (Liquid Glass) -->
-        <header class="absolute top-4 left-4 right-4 z-10 flex items-center justify-between gap-3 pointer-events-none">
+        <header class="absolute top-4 left-4 right-4 z-10 flex flex-wrap items-start justify-between gap-2.5 pointer-events-none">
             
             <!-- Identité & Télémétrie discrète de l'atelier -->
-            <div class="liquid-glass pointer-events-auto px-4 py-2.5 rounded-2xl flex items-center gap-3">
-                <div class="w-8 h-8 rounded-xl bg-kiln-terracotta/15 dark:bg-kiln-terracotta/25 flex items-center justify-center text-kiln-terracotta dark:text-[#E06D53]">
-                    <i data-lucide="amphora" class="w-4 h-4"></i>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="font-semibold text-sm tracking-tight text-stone-900 dark:text-stone-50">Le Céramiste</h1>
-                        <span id="telemetry-badge" class="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full bg-stone-900/5 dark:bg-white/10 text-stone-600 dark:text-stone-300">16.0 cm · Ø 11.6 cm</span>
+            <div class="liquid-glass pointer-events-auto px-3.5 py-2.5 rounded-2xl flex items-center max-w-full">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h1 class="font-semibold text-sm tracking-tight text-stone-900 dark:text-stone-50 whitespace-nowrap">Le Céramiste</h1>
+                        <span id="telemetry-badge" class="text-xs font-medium tabular-nums whitespace-nowrap px-2.5 py-0.5 rounded-full bg-stone-900/5 dark:bg-white/10 text-stone-700 dark:text-stone-300">16.0 cm · Ø 11.6 cm</span>
                     </div>
-                    <p class="text-xs text-stone-600 dark:text-stone-400 hidden sm:block">Glisser pour pivoter · Pincer ou molette pour zoomer</p>
+                    <p class="text-xs text-stone-600 dark:text-stone-400 hidden lg:block truncate mt-0.5">Glisser pour pivoter · Pincer ou molette pour zoomer</p>
                 </div>
             </div>
 
             <!-- Groupe d'actions caméra, historique et apparence -->
-            <div class="flex items-center gap-2 pointer-events-auto">
+            <div class="flex items-center gap-2 pointer-events-auto ml-auto">
                 <!-- Annuler / Rétablir (HIG : Undo/Redo essentiel en création) -->
                 <div class="liquid-glass rounded-2xl p-1 flex items-center gap-0.5">
                     <button id="btn-undo" onclick="undo()" disabled aria-label="Annuler la dernière modification" title="Annuler (⌘Z)" class="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition">
@@ -194,9 +191,8 @@
 
                 <!-- Popover Préférences d'apparence -->
                 <div class="relative">
-                    <button id="btn-preferences" aria-expanded="false" aria-haspopup="true" aria-label="Préférences d'affichage" class="liquid-glass min-h-[46px] px-3.5 rounded-2xl text-stone-800 dark:text-stone-100 hover:bg-white/90 dark:hover:bg-stone-800/90 transition flex items-center gap-2 text-xs font-medium">
+                    <button id="btn-preferences" aria-expanded="false" aria-haspopup="true" aria-label="Préférences d'apparence" title="Apparence" class="liquid-glass min-w-[46px] min-h-[46px] rounded-2xl text-stone-800 dark:text-stone-100 hover:bg-white/90 dark:hover:bg-stone-800/90 transition flex items-center justify-center">
                         <i data-lucide="sun-moon" class="w-4 h-4 text-stone-600 dark:text-stone-300"></i>
-                        <span class="hidden sm:inline">Apparence</span>
                     </button>
                     <div id="preferences-popover" role="menu" class="hidden popover-enter absolute right-0 mt-2 w-56 liquid-glass rounded-2xl p-2 z-30">
                         <div class="text-xs font-semibold text-stone-500 dark:text-stone-400 px-2.5 py-1.5">Apparence de l'atelier</div>
