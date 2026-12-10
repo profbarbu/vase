@@ -2,352 +2,469 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Le Céramiste - Créateur de Vases 3D</title>
-    <!-- Chargement de Tailwind CSS -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Le Céramiste — Atelier de Céramique 3D</title>
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
-            darkMode: 'class'
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', 'Inter', 'system-ui', 'sans-serif'],
+                        mono: ['"SF Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+                    },
+                    colors: {
+                        kiln: {
+                            terracotta: '#C2593F',
+                            terracottaHover: '#AE4C34',
+                            clay: '#D97757',
+                            sand: '#F6F5F2',
+                            stone: '#EAE7E1'
+                        }
+                    }
+                }
+            }
         }
     </script>
-    <!-- Chargement de Three.js -->
+    <!-- Three.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- Chargement des icônes Lucide -->
+    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.72);
+            --glass-border: rgba(255, 255, 255, 0.55);
+            --glass-shadow: 0 8px 32px rgba(28, 25, 23, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+            --accent: #C2593F;
+            --track-bg: rgba(120, 113, 108, 0.2);
+        }
+
+        .dark {
+            --glass-bg: rgba(28, 28, 30, 0.72);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            --accent: #E06D53;
+            --track-bg: rgba(255, 255, 255, 0.16);
+        }
+
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
             overflow: hidden;
             user-select: none;
+            -webkit-font-smoothing: antialiased;
+            font-feature-settings: "cv02", "cv03", "cv04", "cv11";
         }
-        /* Style personnalisé pour les sliders */
+
+        /* Matériau Liquid Glass inspiré d'Apple HIG (Materials) */
+        .liquid-glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(24px) saturate(180%);
+            -webkit-backdrop-filter: blur(24px) saturate(180%);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow);
+        }
+
+        /* Chiffres tabulaires pour éviter tout saut visuel lors du glissement */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Sliders haute précision conformes aux cibles tactiles HIG (>= 28px thumb) */
         input[type="range"] {
             -webkit-appearance: none;
             appearance: none;
+            width: 100%;
+            height: 28px;
             background: transparent;
             cursor: pointer;
+            margin: 0;
         }
+
+        input[type="range"]:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 4px;
+            border-radius: 8px;
+        }
+
         input[type="range"]::-webkit-slider-runnable-track {
-            height: 6px;
-            border-radius: 3px;
-            background: #e2e8f0;
+            height: 4px;
+            border-radius: 999px;
+            background: var(--track-bg);
         }
-        .dark input[type="range"]::-webkit-slider-runnable-track {
-            background: #334155;
-        }
+
         input[type="range"]::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
-            width: 16px;
-            height: 16px;
+            width: 22px;
+            height: 22px;
             border-radius: 50%;
-            background: #0f172a;
-            margin-top: -5px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
-            transition: transform 0.1s ease;
+            background: #ffffff;
+            border: 0.5px solid rgba(0, 0, 0, 0.12);
+            margin-top: -9px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), 0 0 1px rgba(0, 0, 0, 0.15);
+            transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.18s ease;
         }
-        .dark input[type="range"]::-webkit-slider-thumb {
-            background: #f8fafc;
+
+        input[type="range"]:active::-webkit-slider-thumb {
+            transform: scale(1.14);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28), 0 0 0 4px rgba(194, 89, 63, 0.18);
         }
-        input[type="range"]::-webkit-slider-thumb:hover {
-            transform: scale(1.15);
-            background: #3b82f6;
+
+        /* Contrôle segmenté façon iOS / macOS avec pastille coulissante */
+        .segmented-pill {
+            transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
         }
-        /* Scrollbar fine pour le panneau latéral */
+
+        /* Popover avec animation fluide */
+        .popover-enter {
+            transform-origin: top right;
+            animation: popoverIn 0.2s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+        }
+
+        @keyframes popoverIn {
+            from { opacity: 0; transform: scale(0.94) translateY(-4px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        /* Scrollbar discrète style macOS */
         ::-webkit-scrollbar {
-            width: 5px;
+            width: 6px;
         }
         ::-webkit-scrollbar-track {
             background: transparent;
         }
         ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 10px;
+            background: rgba(120, 113, 108, 0.25);
+            border-radius: 999px;
         }
-        .dark ::-webkit-scrollbar-thumb {
-            background: #475569;
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(120, 113, 108, 0.45);
         }
     </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 h-screen w-screen flex flex-col md:flex-row transition-colors duration-300">
+<body class="bg-[#F6F5F2] dark:bg-[#111113] text-stone-900 dark:text-stone-100 h-screen w-screen flex flex-col md:flex-row transition-colors duration-300">
 
-    <!-- Zone de visualisation 3D (Gauche / Haut) -->
-    <main class="relative flex-1 h-[55vh] md:h-full bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-950 overflow-hidden transition-colors duration-300">
-        <!-- En-tête flottant -->
-        <div class="absolute top-4 left-4 z-10 flex items-center bg-white/85 dark:bg-slate-900/85 backdrop-blur-md px-4 py-2.5 rounded-2xl shadow-sm border border-white/50 dark:border-slate-800 transition-colors">
-            <div>
-                <h1 class="font-bold text-sm text-slate-900 dark:text-white leading-tight">Le Céramiste</h1>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Cliquer-glisser pour tourner • Molette pour zoomer</p>
+    <!-- ZONE DE VISUALISATION 3D (Scène Principale) -->
+    <main class="relative flex-1 h-[54vh] md:h-full bg-gradient-to-b from-[#F8F7F4] via-[#EFECE6] to-[#E5E0D8] dark:from-[#18181B] dark:via-[#141416] dark:to-[#0D0D0F] overflow-hidden transition-colors duration-300">
+        
+        <!-- Barre d'outils supérieure flottante (Liquid Glass) -->
+        <header class="absolute top-4 left-4 right-4 z-10 flex items-center justify-between gap-3 pointer-events-none">
+            
+            <!-- Identité & Télémétrie discrète de l'atelier -->
+            <div class="liquid-glass pointer-events-auto px-4 py-2.5 rounded-2xl flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-kiln-terracotta/15 dark:bg-kiln-terracotta/25 flex items-center justify-center text-kiln-terracotta dark:text-[#E06D53]">
+                    <i data-lucide="amphora" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-semibold text-sm tracking-tight text-stone-900 dark:text-stone-50">Le Céramiste</h1>
+                        <span id="telemetry-badge" class="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full bg-stone-900/5 dark:bg-white/10 text-stone-600 dark:text-stone-300">16.0 cm · Ø 11.6 cm</span>
+                    </div>
+                    <p class="text-xs text-stone-600 dark:text-stone-400 hidden sm:block">Glisser pour pivoter · Pincer ou molette pour zoomer</p>
+                </div>
             </div>
-        </div>
 
-        <!-- Boutons d'actions rapides flottants -->
-        <div class="absolute top-4 right-4 z-10 flex gap-2">
-            <button id="btn-auto-rotate" title="Rotation automatique" class="p-2.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl shadow-sm border border-white/50 dark:border-slate-800 transition active:scale-95">
-                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-            </button>
-            <button id="btn-wireframe" title="Mode filaire" class="p-2.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl shadow-sm border border-white/50 dark:border-slate-800 transition active:scale-95">
-                <i data-lucide="grid" class="w-4 h-4"></i>
-            </button>
-            <button id="btn-reset-cam" title="Recentrer la caméra" class="p-2.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl shadow-sm border border-white/50 dark:border-slate-800 transition active:scale-95">
-                <i data-lucide="maximize-2" class="w-4 h-4"></i>
-            </button>
-            <div class="relative">
-                <button id="btn-preferences" title="Préférences d'affichage" class="p-2.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl shadow-sm border border-white/50 dark:border-slate-800 transition active:scale-95 flex items-center gap-1.5 text-xs font-medium">
-                    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Préférences</span>
-                </button>
-                <!-- Menu déroulant Préférences -->
-                <div id="preferences-popover" class="hidden absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-3 z-30">
-                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2 px-1">Thème de couleur</div>
-                    <div class="space-y-1">
-                        <button onclick="setTheme('light')" id="theme-light" class="theme-opt w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2"><i data-lucide="sun" class="w-3.5 h-3.5 text-amber-500"></i> Pâle</span>
-                            <i data-lucide="check" class="w-3.5 h-3.5 text-blue-600 hidden check-icon"></i>
-                        </button>
-                        <button onclick="setTheme('dark')" id="theme-dark" class="theme-opt w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2"><i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-400"></i> Foncé</span>
-                            <i data-lucide="check" class="w-3.5 h-3.5 text-blue-600 hidden check-icon"></i>
-                        </button>
-                        <button onclick="setTheme('auto')" id="theme-auto" class="theme-opt w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                            <span class="flex items-center gap-2"><i data-lucide="monitor" class="w-3.5 h-3.5 text-slate-500"></i> Automatique</span>
-                            <i data-lucide="check" class="w-3.5 h-3.5 text-blue-600 hidden check-icon"></i>
-                        </button>
+            <!-- Groupe d'actions caméra, historique et apparence -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <!-- Annuler / Rétablir (HIG : Undo/Redo essentiel en création) -->
+                <div class="liquid-glass rounded-2xl p-1 flex items-center gap-0.5">
+                    <button id="btn-undo" onclick="undo()" disabled aria-label="Annuler la dernière modification" title="Annuler (⌘Z)" class="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition">
+                        <i data-lucide="undo-2" class="w-4 h-4"></i>
+                    </button>
+                    <button id="btn-redo" onclick="redo()" disabled aria-label="Rétablir la modification" title="Rétablir (⇧⌘Z)" class="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none transition">
+                        <i data-lucide="redo-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Contrôles de scène -->
+                <div class="liquid-glass rounded-2xl p-1 flex items-center gap-0.5">
+                    <button id="btn-auto-rotate" aria-pressed="true" aria-label="Activer ou suspendre la rotation du tour" title="Rotation du tour" class="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-kiln-terracotta dark:text-[#E06D53] bg-kiln-terracotta/10 transition">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    </button>
+                    <button id="btn-wireframe" aria-pressed="false" aria-label="Afficher le maillage géométrique" title="Afficher le maillage" class="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 transition">
+                        <i data-lucide="grid" class="w-4 h-4"></i>
+                    </button>
+                    <button id="btn-reset-cam" aria-label="Recentrer la vue sur le vase" title="Recentrer la vue" class="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 transition">
+                        <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Popover Préférences d'apparence -->
+                <div class="relative">
+                    <button id="btn-preferences" aria-expanded="false" aria-haspopup="true" aria-label="Préférences d'affichage" class="liquid-glass min-h-[46px] px-3.5 rounded-2xl text-stone-800 dark:text-stone-100 hover:bg-white/90 dark:hover:bg-stone-800/90 transition flex items-center gap-2 text-xs font-medium">
+                        <i data-lucide="sun-moon" class="w-4 h-4 text-stone-600 dark:text-stone-300"></i>
+                        <span class="hidden sm:inline">Apparence</span>
+                    </button>
+                    <div id="preferences-popover" role="menu" class="hidden popover-enter absolute right-0 mt-2 w-56 liquid-glass rounded-2xl p-2 z-30">
+                        <div class="text-xs font-semibold text-stone-500 dark:text-stone-400 px-2.5 py-1.5">Apparence de l'atelier</div>
+                        <div class="space-y-0.5">
+                            <button role="menuitemradio" onclick="setTheme('light')" id="theme-light" class="theme-opt w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium text-stone-800 dark:text-stone-100 hover:bg-black/5 dark:hover:bg-white/10 transition">
+                                <span class="flex items-center gap-2.5"><i data-lucide="sun" class="w-4 h-4 text-amber-500"></i> Clair</span>
+                                <i data-lucide="check" class="w-4 h-4 text-kiln-terracotta dark:text-[#E06D53] hidden check-icon"></i>
+                            </button>
+                            <button role="menuitemradio" onclick="setTheme('dark')" id="theme-dark" class="theme-opt w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium text-stone-800 dark:text-stone-100 hover:bg-black/5 dark:hover:bg-white/10 transition">
+                                <span class="flex items-center gap-2.5"><i data-lucide="moon" class="w-4 h-4 text-indigo-400"></i> Sombre</span>
+                                <i data-lucide="check" class="w-4 h-4 text-kiln-terracotta dark:text-[#E06D53] hidden check-icon"></i>
+                            </button>
+                            <button role="menuitemradio" onclick="setTheme('auto')" id="theme-auto" class="theme-opt w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium text-stone-800 dark:text-stone-100 hover:bg-black/5 dark:hover:bg-white/10 transition">
+                                <span class="flex items-center gap-2.5"><i data-lucide="laptop" class="w-4 h-4 text-stone-500"></i> Automatique</span>
+                                <i data-lucide="check" class="w-4 h-4 text-kiln-terracotta dark:text-[#E06D53] hidden check-icon"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </header>
 
-        <!-- Presets rapides en bas de la vue 3D -->
+        <!-- Barre flottante inférieure : Galerie de modèles (Presets) -->
         <div class="absolute bottom-4 left-4 right-4 z-10 flex items-center justify-center pointer-events-none">
-            <div class="flex gap-1.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md p-1.5 rounded-2xl shadow-sm border border-white/50 dark:border-slate-800 pointer-events-auto overflow-x-auto max-w-full transition-colors">
-                <button onclick="applyPreset('amphora')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Amphore</button>
-                <button onclick="applyPreset('nordic')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Nordique</button>
-                <button onclick="applyPreset('spiral')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Torsade</button>
-                <button onclick="applyPreset('origami')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Facetté</button>
-                <button onclick="applyPreset('organic')" class="px-3 py-1.5 text-xs font-medium rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap">Organique</button>
+            <div role="toolbar" aria-label="Modèles de vases prédéfinis" class="liquid-glass pointer-events-auto flex items-center gap-1 p-1.5 rounded-2xl overflow-x-auto max-w-full">
+                <button onclick="applyPreset('amphora')" id="preset-amphora" class="preset-chip min-h-[36px] px-3.5 text-xs font-medium rounded-xl text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 transition whitespace-nowrap">Amphore</button>
+                <button onclick="applyPreset('nordic')" id="preset-nordic" class="preset-chip min-h-[36px] px-3.5 text-xs font-medium rounded-xl text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 transition whitespace-nowrap">Nordique</button>
+                <button onclick="applyPreset('spiral')" id="preset-spiral" class="preset-chip min-h-[36px] px-3.5 text-xs font-medium rounded-xl text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 transition whitespace-nowrap">Torsade</button>
+                <button onclick="applyPreset('origami')" id="preset-origami" class="preset-chip min-h-[36px] px-3.5 text-xs font-medium rounded-xl text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 transition whitespace-nowrap">Facetté</button>
+                <button onclick="applyPreset('organic')" id="preset-organic" class="preset-chip min-h-[36px] px-3.5 text-xs font-medium rounded-xl text-stone-700 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/10 transition whitespace-nowrap">Organique</button>
             </div>
         </div>
 
-        <!-- Conteneur WebGL Three.js -->
-        <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+        <!-- Scène WebGL -->
+        <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing" role="img" aria-label="Aperçu 3D interactif du vase en céramique"></div>
     </main>
 
-    <!-- Panneau de Contrôle (Droite / Bas) -->
-    <aside class="w-full md:w-[390px] h-[45vh] md:h-full bg-white dark:bg-slate-900 border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 flex flex-col shadow-xl z-20 transition-colors duration-300">
+    <!-- INSPECTEUR LATÉRAL (Panneau de Sculpture & Finition) -->
+    <aside class="w-full md:w-[400px] h-[46vh] md:h-full bg-white/95 dark:bg-[#1C1C1E] border-t md:border-t-0 md:border-l border-stone-200/80 dark:border-white/10 flex flex-col z-20 transition-colors duration-300">
         
-        <!-- Navigation par onglets -->
-        <div class="flex border-b border-slate-100 dark:border-slate-800 p-2 gap-1 bg-slate-50/50 dark:bg-slate-950/50">
-            <button onclick="switchTab('silhouette')" id="tab-silhouette" class="tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 bg-slate-900 dark:bg-blue-600 text-white shadow-sm transition">
-                <i data-lucide="spline" class="w-3.5 h-3.5"></i> Silhouette
-            </button>
-            <button onclick="switchTab('patterns')" id="tab-patterns" class="tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Torsion & Motifs
-            </button>
-            <button onclick="switchTab('material')" id="tab-material" class="tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition">
-                <i data-lucide="palette" class="w-3.5 h-3.5"></i> Matière
-            </button>
+        <!-- Contrôle Segmenté natif (iOS/macOS Segmented Control) -->
+        <div class="p-3.5 border-b border-stone-200/70 dark:border-white/10">
+            <div role="tablist" aria-label="Outils de modelage" class="relative grid grid-cols-3 bg-stone-200/70 dark:bg-black/40 p-1 rounded-xl">
+                <!-- Pastille animée -->
+                <div id="tab-indicator" class="segmented-pill absolute top-1 bottom-1 left-1 w-[calc(33.333%-2.6px)] bg-white dark:bg-[#2C2C2E] rounded-[9px] shadow-sm"></div>
+                
+                <button role="tab" aria-selected="true" aria-controls="panel-silhouette" onclick="switchTab('silhouette', 0)" id="tab-silhouette" class="tab-btn relative z-10 min-h-[34px] px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 text-stone-900 dark:text-white transition-colors">
+                    <i data-lucide="spline" class="w-3.5 h-3.5"></i>
+                    <span>Profil</span>
+                </button>
+                <button role="tab" aria-selected="false" aria-controls="panel-patterns" onclick="switchTab('patterns', 1)" id="tab-patterns" class="tab-btn relative z-10 min-h-[34px] px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-stone-600 dark:text-stone-400 transition-colors">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Relief</span>
+                </button>
+                <button role="tab" aria-selected="false" aria-controls="panel-material" onclick="switchTab('material', 2)" id="tab-material" class="tab-btn relative z-10 min-h-[34px] px-2 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 text-stone-600 dark:text-stone-400 transition-colors">
+                    <i data-lucide="palette" class="w-3.5 h-3.5"></i>
+                    <span>Émail</span>
+                </button>
+            </div>
         </div>
 
-        <!-- Contenu défilable des outils -->
-        <div class="flex-1 overflow-y-auto p-5 space-y-6">
+        <!-- Zone défilable des groupes de réglages (Grouped Inset Style) -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-5">
 
-            <!-- ONGLET 1 : SILHOUETTE -->
-            <div id="panel-silhouette" class="space-y-5">
-                <div>
-                    <div class="flex items-center justify-between mb-2">
-                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Éditeur Vectoriel (Bézier)</label>
-                        <span class="text-[11px] text-slate-400 dark:text-slate-500">Tirez les poignées orange</span>
+            <!-- ONGLET 1 : PROFIL & PROPORTIONS -->
+            <section id="panel-silhouette" role="tabpanel" aria-labelledby="tab-silhouette" class="space-y-4">
+                
+                <!-- Groupe : Courbe de Bézier -->
+                <div class="bg-[#F6F5F2] dark:bg-[#2C2C2E]/70 rounded-2xl p-3.5 border border-stone-200/60 dark:border-white/5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold text-stone-800 dark:text-stone-100">Courbe du profil</h2>
+                        <span class="text-xs text-stone-500 dark:text-stone-400">Glissez les points</span>
                     </div>
-                    <!-- Canvas 2D interactif pour la silhouette -->
-                    <div class="relative w-full h-64 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-inner transition-colors">
-                        <canvas id="profile-canvas" class="w-full h-full block"></canvas>
-                        <div class="absolute bottom-2 left-2">
-                            <button id="btn-toggle-vectors" title="Afficher/Masquer les poignées vectorielles" class="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-amber-600 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm text-xs flex items-center gap-1 font-medium">
-                                <i data-lucide="move-diagonal" class="w-3.5 h-3.5"></i> Vecteurs
+
+                    <!-- Canevas 2D Bézier -->
+                    <div class="relative w-full h-60 bg-white dark:bg-[#161618] rounded-xl border border-stone-200/80 dark:border-white/10 overflow-hidden">
+                        <canvas id="profile-canvas" class="w-full h-full block touch-none"></canvas>
+                        
+                        <!-- Barre d'outils vectorielle intégrée -->
+                        <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+                            <button id="btn-toggle-vectors" aria-pressed="true" class="pointer-events-auto min-h-[32px] px-2.5 bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur border border-stone-200 dark:border-white/10 rounded-lg shadow-sm text-xs font-medium text-kiln-terracotta dark:text-[#E06D53] flex items-center gap-1.5 transition">
+                                <i data-lucide="move-diagonal" class="w-3.5 h-3.5"></i>
+                                <span>Tangentes</span>
                             </button>
-                        </div>
-                        <div class="absolute bottom-2 right-2 flex gap-1">
-                            <button id="btn-add-point" title="Ajouter un point d'ancrage" class="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm text-xs flex items-center gap-1">
-                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Point
-                            </button>
-                            <button id="btn-remove-point" title="Supprimer le dernier point" class="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm text-xs flex items-center gap-1">
-                                <i data-lucide="minus" class="w-3.5 h-3.5"></i>
-                            </button>
+                            <div class="pointer-events-auto flex items-center gap-1 bg-white/95 dark:bg-[#2C2C2E]/95 backdrop-blur border border-stone-200 dark:border-white/10 rounded-lg p-0.5 shadow-sm">
+                                <button id="btn-add-point" aria-label="Ajouter un point sur le profil" class="min-h-[30px] px-2.5 hover:bg-stone-100 dark:hover:bg-white/10 text-stone-800 dark:text-stone-100 rounded-md text-xs font-medium flex items-center gap-1 transition">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                    <span>Ajouter</span>
+                                </button>
+                                <div class="w-px h-4 bg-stone-200 dark:bg-white/10"></div>
+                                <button id="btn-remove-point" aria-label="Retirer le dernier point du profil" class="min-w-[30px] min-h-[30px] hover:bg-stone-100 dark:hover:bg-white/10 text-stone-700 dark:text-stone-200 rounded-md flex items-center justify-center transition">
+                                    <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Dimensions globales -->
-                <div class="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div>
-                        <div class="flex justify-between text-xs mb-1.5">
-                            <span class="font-medium text-slate-700 dark:text-slate-300">Hauteur du vase</span>
-                            <span id="val-height" class="font-mono text-slate-500 dark:text-slate-400">16.0 cm</span>
-                        </div>
-                        <input type="range" id="ctrl-height" min="8" max="28" step="0.5" value="16" class="w-full">
-                    </div>
-
-                    <div>
-                        <div class="flex justify-between text-xs mb-1.5">
-                            <span class="font-medium text-slate-700 dark:text-slate-300">Épaisseur de paroi</span>
-                            <span id="val-thickness" class="font-mono text-slate-500 dark:text-slate-400">4 mm</span>
-                        </div>
-                        <input type="range" id="ctrl-thickness" min="1.5" max="12" step="0.5" value="4" class="w-full">
-                    </div>
-
-                    <div>
-                        <div class="flex justify-between text-xs mb-1.5">
-                            <span class="font-medium text-slate-700 dark:text-slate-300">Nombre de côtés (Résolution)</span>
-                            <span id="val-sides" class="font-mono text-slate-500 dark:text-slate-400">96</span>
-                        </div>
-                        <input type="range" id="ctrl-sides" min="5" max="140" step="1" value="96" class="w-full">
-                        <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Astuce : Baissez à 6-12 pour un effet polygonal/origami.</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ONGLET 2 : TORSION & MOTIFS -->
-            <div id="panel-patterns" class="space-y-5 hidden">
-                <!-- Section Twist -->
-                <div class="bg-slate-50 dark:bg-slate-950 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-3">
-                    <div class="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-semibold text-xs uppercase tracking-wider">
-                        <i data-lucide="rotate-3d" class="w-4 h-4 text-blue-600"></i>
-                        <span>Torsion (Twist)</span>
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-xs mb-1.5">
-                            <span class="font-medium text-slate-700 dark:text-slate-300">Angle de torsion</span>
-                            <span id="val-twist" class="font-mono text-slate-500 dark:text-slate-400">0°</span>
-                        </div>
-                        <input type="range" id="ctrl-twist" min="-360" max="360" step="5" value="0" class="w-full">
-                    </div>
-                </div>
-
-                <!-- Section Motifs en relief -->
-                <div class="space-y-4">
-                    <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Motifs de Surface</label>
+                <!-- Groupe : Dimensions & Maillage -->
+                <div class="bg-[#F6F5F2] dark:bg-[#2C2C2E]/70 rounded-2xl p-4 border border-stone-200/60 dark:border-white/5 space-y-3">
+                    <h2 class="text-xs font-semibold text-stone-800 dark:text-stone-100">Dimensions & Paroi</h2>
                     
-                    <!-- Sélecteur de type de motif -->
-                    <div class="grid grid-cols-2 gap-2">
-                        <button onclick="setPatternType('none')" id="pat-none" class="pat-btn py-2 px-3 rounded-xl border border-slate-900 dark:border-blue-600 bg-slate-900 dark:bg-blue-600 text-white text-xs font-medium transition">Lisse (Aucun)</button>
-                        <button onclick="setPatternType('ribs')" id="pat-ribs" class="pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition">Cannelures</button>
-                        <button onclick="setPatternType('waves')" id="pat-waves" class="pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition">Ondes Horizontales</button>
-                        <button onclick="setPatternType('diamond')" id="pat-diamond" class="pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition">Maillage Diamant</button>
-                        <button onclick="setPatternType('cellular')" id="pat-cellular" class="pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition col-span-2">Alvéoles Organiques</button>
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-baseline text-xs">
+                            <label for="ctrl-height" class="font-medium text-stone-700 dark:text-stone-300">Hauteur totale</label>
+                            <span id="val-height" class="font-mono text-xs tabular-nums text-stone-600 dark:text-stone-400">16.0 cm</span>
+                        </div>
+                        <input type="range" id="ctrl-height" min="8" max="28" step="0.5" value="16">
                     </div>
 
-                    <!-- Paramètres du motif -->
-                    <div id="pattern-controls" class="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800 opacity-50 pointer-events-none transition-opacity">
-                        <div>
-                            <div class="flex justify-between text-xs mb-1.5">
-                                <span class="font-medium text-slate-700 dark:text-slate-300">Profondeur du relief</span>
-                                <span id="val-pat-amp" class="font-mono text-slate-500 dark:text-slate-400">0.25</span>
+                    <div class="h-px bg-stone-200/70 dark:bg-white/10"></div>
+
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-baseline text-xs">
+                            <label for="ctrl-thickness" class="font-medium text-stone-700 dark:text-stone-300">Épaisseur de paroi</label>
+                            <span id="val-thickness" class="font-mono text-xs tabular-nums text-stone-600 dark:text-stone-400">4.0 mm</span>
+                        </div>
+                        <input type="range" id="ctrl-thickness" min="1.5" max="12" step="0.5" value="4">
+                    </div>
+
+                    <div class="h-px bg-stone-200/70 dark:bg-white/10"></div>
+
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-baseline text-xs">
+                            <label for="ctrl-sides" class="font-medium text-stone-700 dark:text-stone-300">Facettes radiales</label>
+                            <span id="val-sides" class="font-mono text-xs tabular-nums text-stone-600 dark:text-stone-400">96</span>
+                        </div>
+                        <input type="range" id="ctrl-sides" min="5" max="140" step="1" value="96">
+                        <p class="text-xs text-stone-500 dark:text-stone-400 pt-0.5">Réduisez entre 6 et 12 pour une silhouette sculptée à facettes.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ONGLET 2 : RELIEF & TORSION -->
+            <section id="panel-patterns" role="tabpanel" aria-labelledby="tab-patterns" class="space-y-4 hidden">
+                
+                <!-- Groupe : Torsion -->
+                <div class="bg-[#F6F5F2] dark:bg-[#2C2C2E]/70 rounded-2xl p-4 border border-stone-200/60 dark:border-white/5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label for="ctrl-twist" class="text-xs font-semibold text-stone-800 dark:text-stone-100 flex items-center gap-2">
+                            <i data-lucide="rotate-3d" class="w-4 h-4 text-kiln-terracotta dark:text-[#E06D53]"></i>
+                            <span>Torsion hélicoïdale</span>
+                        </label>
+                        <span id="val-twist" class="font-mono text-xs tabular-nums text-stone-600 dark:text-stone-400">0°</span>
+                    </div>
+                    <input type="range" id="ctrl-twist" min="-360" max="360" step="5" value="0">
+                </div>
+
+                <!-- Groupe : Motifs de surface -->
+                <div class="bg-[#F6F5F2] dark:bg-[#2C2C2E]/70 rounded-2xl p-4 border border-stone-200/60 dark:border-white/5 space-y-4">
+                    <h2 class="text-xs font-semibold text-stone-800 dark:text-stone-100">Sculpture de surface</h2>
+                    
+                    <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Type de motif">
+                        <button role="radio" aria-checked="true" onclick="setPatternType('none')" id="pat-none" class="pat-btn min-h-[40px] py-2 px-3 rounded-xl border border-kiln-terracotta bg-kiln-terracotta text-white text-xs font-medium transition">Lisse</button>
+                        <button role="radio" aria-checked="false" onclick="setPatternType('ribs')" id="pat-ribs" class="pat-btn min-h-[40px] py-2 px-3 rounded-xl border border-stone-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] text-stone-800 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-white/5 text-xs font-medium transition">Cannelures</button>
+                        <button role="radio" aria-checked="false" onclick="setPatternType('waves')" id="pat-waves" class="pat-btn min-h-[40px] py-2 px-3 rounded-xl border border-stone-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] text-stone-800 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-white/5 text-xs font-medium transition">Ondes</button>
+                        <button role="radio" aria-checked="false" onclick="setPatternType('diamond')" id="pat-diamond" class="pat-btn min-h-[40px] py-2 px-3 rounded-xl border border-stone-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] text-stone-800 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-white/5 text-xs font-medium transition">Diamant</button>
+                        <button role="radio" aria-checked="false" onclick="setPatternType('cellular')" id="pat-cellular" class="pat-btn min-h-[40px] py-2 px-3 rounded-xl border border-stone-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] text-stone-800 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-white/5 text-xs font-medium transition col-span-2">Alvéoles organiques</button>
+                    </div>
+
+                    <div id="pattern-controls" class="space-y-3 pt-3 border-t border-stone-200/70 dark:border-white/10 opacity-45 pointer-events-none transition-opacity">
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-xs">
+                                <label for="ctrl-pat-amp" class="font-medium text-stone-700 dark:text-stone-300">Profondeur du relief</label>
+                                <span id="val-pat-amp" class="font-mono text-xs tabular-nums text-stone-600 dark:text-stone-400">0.25</span>
                             </div>
-                            <input type="range" id="ctrl-pat-amp" min="0" max="1.2" step="0.05" value="0.25" class="w-full">
+                            <input type="range" id="ctrl-pat-amp" min="0" max="1.2" step="0.05" value="0.25">
                         </div>
 
-                        <div>
-                            <div class="flex justify-between text-xs mb-1.5">
-                                <span class="font-medium text-slate-700 dark:text-slate-300">Fréquence horizontale</span>
-                                <span id="val-pat-freq-x" class="font-mono text-slate-500 dark:text-slate-400">16</span>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-xs">
+                                <label for="ctrl-pat-freq-x" class="font-medium text-stone-700 dark:text-stone-300">Répétitions radiales</label>
+                                <span id="val-pat-freq-x" class="font-mono text-xs tabular-nums text-stone-600 dark:text-stone-400">16</span>
                             </div>
-                            <input type="range" id="ctrl-pat-freq-x" min="3" max="48" step="1" value="16" class="w-full">
+                            <input type="range" id="ctrl-pat-freq-x" min="3" max="48" step="1" value="16">
                         </div>
 
-                        <div>
-                            <div class="flex justify-between text-xs mb-1.5">
-                                <span class="font-medium text-slate-700 dark:text-slate-300">Fréquence verticale</span>
-                                <span id="val-pat-freq-y" class="font-mono text-slate-500 dark:text-slate-400">12</span>
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-xs">
+                                <label for="ctrl-pat-freq-y" class="font-medium text-stone-700 dark:text-stone-300">Répétitions verticales</label>
+                                <span id="val-pat-freq-y" class="font-mono text-xs tabular-nums text-stone-600 dark:text-stone-400">12</span>
                             </div>
-                            <input type="range" id="ctrl-pat-freq-y" min="2" max="40" step="1" value="12" class="w-full">
+                            <input type="range" id="ctrl-pat-freq-y" min="2" max="40" step="1" value="12">
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- ONGLET 3 : MATIÈRE & FINITION -->
-            <div id="panel-material" class="space-y-5 hidden">
-                <div>
-                    <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-2.5">Type de Matériau</label>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button onclick="setMaterialPreset('ceramic')" id="mat-ceramic" class="mat-btn p-3 rounded-xl border border-slate-900 dark:border-blue-600 bg-slate-900 dark:bg-blue-600 text-white text-left transition">
-                            <div class="text-xs font-semibold">Céramique Émaillée</div>
-                            <div class="text-[10px] opacity-75">Brillant et lisse</div>
+            <!-- ONGLET 3 : ÉMAIL & MATIÈRE -->
+            <section id="panel-material" role="tabpanel" aria-labelledby="tab-material" class="space-y-4 hidden">
+                
+                <!-- Groupe : Type de matière -->
+                <div class="bg-[#F6F5F2] dark:bg-[#2C2C2E]/70 rounded-2xl p-4 border border-stone-200/60 dark:border-white/5 space-y-3">
+                    <h2 class="text-xs font-semibold text-stone-800 dark:text-stone-100">Finition de surface</h2>
+                    <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Matériau du vase">
+                        <button role="radio" aria-checked="true" onclick="setMaterialPreset('ceramic')" id="mat-ceramic" class="mat-btn min-h-[54px] p-3 rounded-xl border border-kiln-terracotta bg-kiln-terracotta text-white text-left transition">
+                            <div class="text-xs font-semibold">Céramique émaillée</div>
+                            <div class="text-xs opacity-85">Brillant et lisse</div>
                         </button>
-                        <button onclick="setMaterialPreset('terracotta')" id="mat-terracotta" class="mat-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-left transition">
-                            <div class="text-xs font-semibold">Argile / Terre Cuite</div>
-                            <div class="text-[10px] text-slate-400">Aspect mat naturel</div>
+                        <button role="radio" aria-checked="false" onclick="setMaterialPreset('terracotta')" id="mat-terracotta" class="mat-btn min-h-[54px] p-3 rounded-xl border border-stone-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] text-stone-800 dark:text-stone-100 hover:bg-stone-50 dark:hover:bg-white/5 text-left transition">
+                            <div class="text-xs font-semibold">Terre cuite</div>
+                            <div class="text-xs text-stone-500 dark:text-stone-400">Argile mate naturelle</div>
                         </button>
-                        <button onclick="setMaterialPreset('glass')" id="mat-glass" class="mat-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-left transition">
-                            <div class="text-xs font-semibold">Verre Soufflé</div>
-                            <div class="text-[10px] text-slate-400">Translucide et reflets</div>
+                        <button role="radio" aria-checked="false" onclick="setMaterialPreset('glass')" id="mat-glass" class="mat-btn min-h-[54px] p-3 rounded-xl border border-stone-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] text-stone-800 dark:text-stone-100 hover:bg-stone-50 dark:hover:bg-white/5 text-left transition">
+                            <div class="text-xs font-semibold">Verre soufflé</div>
+                            <div class="text-xs text-stone-500 dark:text-stone-400">Translucide</div>
                         </button>
-                        <button onclick="setMaterialPreset('gold')" id="mat-gold" class="mat-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-left transition">
-                            <div class="text-xs font-semibold">Laiton Brossé</div>
-                            <div class="text-[10px] text-slate-400">Métallique satiné</div>
+                        <button role="radio" aria-checked="false" onclick="setMaterialPreset('gold')" id="mat-gold" class="mat-btn min-h-[54px] p-3 rounded-xl border border-stone-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] text-stone-800 dark:text-stone-100 hover:bg-stone-50 dark:hover:bg-white/5 text-left transition">
+                            <div class="text-xs font-semibold">Laiton brossé</div>
+                            <div class="text-xs text-stone-500 dark:text-stone-400">Métal satiné</div>
                         </button>
                     </div>
                 </div>
 
-                <!-- Couleur -->
-                <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-2.5">Palette de Couleurs</label>
+                <!-- Groupe : Nuancier d'émaux -->
+                <div class="bg-[#F6F5F2] dark:bg-[#2C2C2E]/70 rounded-2xl p-4 border border-stone-200/60 dark:border-white/5 space-y-3">
+                    <h2 class="text-xs font-semibold text-stone-800 dark:text-stone-100">Nuancier d'atelier</h2>
                     <div class="flex flex-wrap gap-2.5 items-center">
-                        <button onclick="setColor('#f8fafc')" class="w-8 h-8 rounded-full bg-slate-50 border border-slate-300 shadow-sm hover:scale-110 transition" title="Porcelaine"></button>
-                        <button onclick="setColor('#c26d53')" class="w-8 h-8 rounded-full bg-[#c26d53] border border-black/10 shadow-sm hover:scale-110 transition" title="Terracotta"></button>
-                        <button onclick="setColor('#647b6c')" class="w-8 h-8 rounded-full bg-[#647b6c] border border-black/10 shadow-sm hover:scale-110 transition" title="Vert Sauge"></button>
-                        <button onclick="setColor('#2c4c69')" class="w-8 h-8 rounded-full bg-[#2c4c69] border border-black/10 shadow-sm hover:scale-110 transition" title="Bleu Cobalt"></button>
-                        <button onclick="setColor('#d4af37')" class="w-8 h-8 rounded-full bg-[#d4af37] border border-black/10 shadow-sm hover:scale-110 transition" title="Ocre Doré"></button>
-                        <button onclick="setColor('#27272a')" class="w-8 h-8 rounded-full bg-zinc-800 border border-slate-600/30 shadow-sm hover:scale-110 transition" title="Basalte Noir"></button>
-                        <button onclick="setColor('#e2b6b3')" class="w-8 h-8 rounded-full bg-[#e2b6b3] border border-black/10 shadow-sm hover:scale-110 transition" title="Rose Poudré"></button>
-                        <label class="w-8 h-8 rounded-full border border-slate-300 dark:border-slate-700 flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition overflow-hidden relative" title="Couleur personnalisée">
-                            <i data-lucide="pipette" class="w-3.5 h-3.5 text-slate-600 dark:text-slate-300"></i>
+                        <button onclick="setColor('#f8fafc')" aria-label="Couleur Porcelaine" class="swatch-btn w-9 h-9 rounded-full bg-[#f8fafc] border border-stone-300 shadow-sm hover:scale-105 transition" title="Porcelaine"></button>
+                        <button onclick="setColor('#c26d53')" aria-label="Couleur Terracotta" class="swatch-btn w-9 h-9 rounded-full bg-[#c26d53] border border-black/15 shadow-sm hover:scale-105 transition" title="Terracotta"></button>
+                        <button onclick="setColor('#647b6c')" aria-label="Couleur Vert Céladon" class="swatch-btn w-9 h-9 rounded-full bg-[#647b6c] border border-black/15 shadow-sm hover:scale-105 transition" title="Vert Céladon"></button>
+                        <button onclick="setColor('#2c4c69')" aria-label="Couleur Bleu Cobalt" class="swatch-btn w-9 h-9 rounded-full bg-[#2c4c69] border border-black/15 shadow-sm hover:scale-105 transition" title="Bleu Cobalt"></button>
+                        <button onclick="setColor('#d4af37')" aria-label="Couleur Ocre Doré" class="swatch-btn w-9 h-9 rounded-full bg-[#d4af37] border border-black/15 shadow-sm hover:scale-105 transition" title="Ocre Doré"></button>
+                        <button onclick="setColor('#27272a')" aria-label="Couleur Grès Noir" class="swatch-btn w-9 h-9 rounded-full bg-[#27272a] border border-white/20 shadow-sm hover:scale-105 transition" title="Grès Noir"></button>
+                        <button onclick="setColor('#e2b6b3')" aria-label="Couleur Rose Poudré" class="swatch-btn w-9 h-9 rounded-full bg-[#e2b6b3] border border-black/15 shadow-sm hover:scale-105 transition" title="Rose Poudré"></button>
+                        <label aria-label="Choisir une couleur personnalisée" class="w-9 h-9 rounded-full bg-white dark:bg-[#1C1C1E] border border-stone-300 dark:border-white/15 flex items-center justify-center cursor-pointer hover:scale-105 transition overflow-hidden relative shadow-sm" title="Nuance personnalisée">
+                            <i data-lucide="pipette" class="w-4 h-4 text-stone-700 dark:text-stone-200"></i>
                             <input type="color" id="ctrl-color" value="#f8fafc" class="opacity-0 absolute inset-0 cursor-pointer w-full h-full">
                         </label>
                     </div>
                 </div>
 
-                <!-- Rugosité fine -->
-                <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div class="flex justify-between text-xs mb-1.5">
-                        <span class="font-medium text-slate-700 dark:text-slate-300">Brillance / Rugosité</span>
-                        <span id="val-roughness" class="font-mono text-slate-500 dark:text-slate-400">0.20</span>
+                <!-- Groupe : Satiné / Brillance -->
+                <div class="bg-[#F6F5F2] dark:bg-[#2C2C2E]/70 rounded-2xl p-4 border border-stone-200/60 dark:border-white/5 space-y-1">
+                    <div class="flex justify-between text-xs">
+                        <label for="ctrl-roughness" class="font-medium text-stone-700 dark:text-stone-300">Rugosité de l'émail</label>
+                        <span id="val-roughness" class="font-mono text-xs tabular-nums text-stone-600 dark:text-stone-400">0.20</span>
                     </div>
-                    <input type="range" id="ctrl-roughness" min="0.05" max="1" step="0.05" value="0.2" class="w-full">
+                    <input type="range" id="ctrl-roughness" min="0.05" max="1" step="0.05" value="0.2">
                 </div>
-            </div>
+            </section>
 
         </div>
 
-        <!-- Pied de panneau : Exportation 3D -->
-        <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex gap-2">
-            <button onclick="exportSTL()" class="flex-1 bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-500 text-white font-medium text-xs py-3 px-4 rounded-xl shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+        <!-- Action principale en pied d'inspecteur (Libellé explicite HIG) -->
+        <footer class="p-4 border-t border-stone-200/80 dark:border-white/10 bg-[#FAF9F6] dark:bg-[#18181A]">
+            <button onclick="exportSTL()" class="w-full min-h-[46px] bg-kiln-terracotta hover:bg-kiln-terracottaHover dark:bg-[#E06D53] dark:hover:bg-[#D15E44] text-white font-semibold text-xs px-4 rounded-xl shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.99]">
                 <i data-lucide="download" class="w-4 h-4"></i>
-                Exporter STL (Impression 3D)
+                <span>Exporter le modèle STL</span>
             </button>
-        </div>
+        </footer>
     </aside>
 
-    <!-- Notification Toast (remplace alert) -->
-    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg border border-transparent dark:border-slate-700 opacity-0 pointer-events-none transition-opacity duration-300 z-50 flex items-center gap-2">
-        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
-        <span id="toast-msg">Action effectuée</span>
+    <!-- Notification HUD flottante (Liquid Glass) -->
+    <div id="toast" role="status" aria-live="polite" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 liquid-glass text-stone-900 dark:text-stone-50 text-xs font-medium px-4 py-2.5 rounded-full opacity-0 pointer-events-none transition-all duration-300 translate-y-2 z-50 flex items-center gap-2">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-kiln-terracotta dark:text-[#E06D53]"></i>
+        <span id="toast-msg">Modification enregistrée</span>
     </div>
 
     <script>
-        // Initialisation des icônes Lucide
         lucide.createIcons();
 
         // ==========================================
-        // 1. ÉTAT GLOBAL DE L'APPLICATION
+        // 1. ÉTAT GLOBAL & HISTORIQUE (UNDO / REDO)
         // ==========================================
         const state = {
-            themeMode: 'auto',    // 'light', 'dark', 'auto'
+            themeMode: 'auto',
             isDark: false,
-            // Points d'ancrage avec poignées vectorielles (tangentes Bézier hIn et hOut relatives au point)
             points: [
                 { x: 0.35, y: 0.0,  hIn: { x: 0, y: -0.08 }, hOut: { x: 0.14, y: 0.10 } },
                 { x: 0.68, y: 0.32, hIn: { x: 0.0, y: -0.12 }, hOut: { x: 0.0, y: 0.12 } },
@@ -355,24 +472,109 @@
                 { x: 0.28, y: 0.85, hIn: { x: -0.02, y: -0.08 }, hOut: { x: 0.02, y: 0.06 } },
                 { x: 0.38, y: 1.0,  hIn: { x: -0.04, y: -0.06 }, hOut: { x: 0, y: 0.06 } }
             ],
-            showVectors: true,    // Affichage des poignées vectorielles
-            height: 16.0,         // Hauteur totale
-            thickness: 0.4,       // Épaisseur de paroi
-            radialSegments: 96,   // Nombre de côtés
-            heightSegments: 90,   // Subdivisions verticales
-            twistAngle: 0,        // Angle de torsion en degrés
-            patternType: 'none',  // 'none', 'ribs', 'waves', 'diamond', 'cellular'
-            patternAmp: 0.25,     // Profondeur du relief
-            patternFreqX: 16,     // Fréquence angulaire
-            patternFreqY: 12,     // Fréquence verticale
+            showVectors: true,
+            height: 16.0,
+            thickness: 0.4,
+            radialSegments: 96,
+            heightSegments: 90,
+            twistAngle: 0,
+            patternType: 'none',
+            patternAmp: 0.25,
+            patternFreqX: 16,
+            patternFreqY: 12,
             materialType: 'ceramic',
             color: '#f8fafc',
             roughness: 0.2,
             metalness: 0.05,
-            opacity: 1.0,
             autoRotate: true,
             wireframe: false
         };
+
+        const historyStack = [];
+        const redoStack = [];
+        const MAX_HISTORY = 30;
+
+        function captureSnapshot() {
+            return JSON.stringify({
+                points: state.points,
+                height: state.height,
+                thickness: state.thickness,
+                radialSegments: state.radialSegments,
+                twistAngle: state.twistAngle,
+                patternType: state.patternType,
+                patternAmp: state.patternAmp,
+                patternFreqX: state.patternFreqX,
+                patternFreqY: state.patternFreqY,
+                materialType: state.materialType,
+                color: state.color,
+                roughness: state.roughness
+            });
+        }
+
+        function pushHistory() {
+            const snap = captureSnapshot();
+            if (historyStack.length > 0 && historyStack[historyStack.length - 1] === snap) return;
+            historyStack.push(snap);
+            if (historyStack.length > MAX_HISTORY) historyStack.shift();
+            redoStack.length = 0;
+            updateHistoryButtons();
+        }
+
+        function applySnapshot(snapStr) {
+            const data = JSON.parse(snapStr);
+            state.points = data.points;
+            state.height = data.height;
+            state.thickness = data.thickness;
+            state.radialSegments = data.radialSegments;
+            state.twistAngle = data.twistAngle;
+            state.patternType = data.patternType;
+            state.patternAmp = data.patternAmp;
+            state.patternFreqX = data.patternFreqX;
+            state.patternFreqY = data.patternFreqY;
+
+            syncUIWithState();
+            setPatternType(data.patternType, false);
+            setMaterialPreset(data.materialType, false);
+            setColor(data.color, false);
+            vaseMaterial.roughness = data.roughness;
+            document.getElementById('ctrl-roughness').value = data.roughness;
+            document.getElementById('val-roughness').textContent = data.roughness.toFixed(2);
+
+            drawProfileEditor();
+            rebuildVase();
+        }
+
+        function undo() {
+            if (historyStack.length <= 1) return;
+            const current = historyStack.pop();
+            redoStack.push(current);
+            applySnapshot(historyStack[historyStack.length - 1]);
+            updateHistoryButtons();
+            showToast("Modification annulée");
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return;
+            const next = redoStack.pop();
+            historyStack.push(next);
+            applySnapshot(next);
+            updateHistoryButtons();
+            showToast("Modification rétablie");
+        }
+
+        function updateHistoryButtons() {
+            document.getElementById('btn-undo').disabled = historyStack.length <= 1;
+            document.getElementById('btn-redo').disabled = redoStack.length === 0;
+        }
+
+        // Raccourcis clavier macOS / Windows (Cmd+Z / Ctrl+Z)
+        window.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) redo();
+                else undo();
+            }
+        });
 
         // ==========================================
         // 2. CONFIGURATION DE LA SCÈNE THREE.JS
@@ -380,7 +582,7 @@
         const container = document.getElementById('canvas-container');
         const scene = new THREE.Scene();
 
-        const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 1000);
+        const camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 1000);
         camera.position.set(0, 14, 34);
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -389,39 +591,39 @@
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.1;
+        renderer.toneMappingExposure = 1.08;
         container.appendChild(renderer.domElement);
 
-        // Éclairage studio réaliste
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        // Éclairage studio doux
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
         scene.add(ambientLight);
 
-        const keyLight = new THREE.DirectionalLight(0xfffaf0, 0.9);
-        keyLight.position.set(15, 28, 20);
+        const keyLight = new THREE.DirectionalLight(0xfffaf2, 0.92);
+        keyLight.position.set(16, 28, 20);
         keyLight.castShadow = true;
         keyLight.shadow.mapSize.width = 1024;
         keyLight.shadow.mapSize.height = 1024;
         keyLight.shadow.bias = -0.0005;
         scene.add(keyLight);
 
-        const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.45);
-        fillLight.position.set(-18, 12, -15);
+        const fillLight = new THREE.DirectionalLight(0xeef6ff, 0.45);
+        fillLight.position.set(-18, 12, -14);
         scene.add(fillLight);
 
-        const rimLight = new THREE.DirectionalLight(0xffffff, 0.4);
+        const rimLight = new THREE.DirectionalLight(0xffffff, 0.42);
         rimLight.position.set(0, 20, -22);
         scene.add(rimLight);
 
-        // Socle de présentation & ombre au sol
-        const pedestalGeo = new THREE.CylinderGeometry(8.5, 9, 0.4, 64);
-        const pedestalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
+        // Tour de potier / Socle minéral
+        const pedestalGeo = new THREE.CylinderGeometry(8.6, 9.1, 0.36, 72);
+        const pedestalMat = new THREE.MeshStandardMaterial({ color: 0xe7e3dc, roughness: 0.85 });
         const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat);
-        pedestal.position.y = -0.2;
+        pedestal.position.y = -0.18;
         pedestal.receiveShadow = true;
         scene.add(pedestal);
 
         // ==========================================
-        // GESTION DU THÈME (PÂLE / FONCÉ / AUTO)
+        // GESTION DU THÈME (CLAIR / SOMBRE / AUTO)
         // ==========================================
         const systemDarkMedia = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -430,26 +632,23 @@
             state.isDark = dark;
             document.documentElement.classList.toggle('dark', dark);
 
-            // Mise à jour de l'état coché dans le menu Préférences
             document.querySelectorAll('.theme-opt').forEach(btn => {
                 const isSelected = btn.id === `theme-${state.themeMode}`;
-                btn.classList.toggle('bg-slate-100', isSelected && !dark);
-                btn.classList.toggle('dark:bg-slate-800', isSelected && dark);
+                btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
                 const icon = btn.querySelector('.check-icon');
                 if (icon) icon.classList.toggle('hidden', !isSelected);
             });
 
-            // Adaptation du socle 3D et de l'éclairage studio
             if (dark) {
-                pedestalMat.color.setHex(0x1e293b);
-                ambientLight.intensity = 0.5;
+                pedestalMat.color.setHex(0x27272a);
+                ambientLight.intensity = 0.52;
                 keyLight.intensity = 1.05;
                 rimLight.intensity = 0.65;
             } else {
-                pedestalMat.color.setHex(0xe2e8f0);
-                ambientLight.intensity = 0.65;
-                keyLight.intensity = 0.9;
-                rimLight.intensity = 0.4;
+                pedestalMat.color.setHex(0xe7e3dc);
+                ambientLight.intensity = 0.68;
+                keyLight.intensity = 0.92;
+                rimLight.intensity = 0.42;
             }
 
             const canvasEl = document.getElementById('profile-canvas');
@@ -462,9 +661,9 @@
             state.themeMode = mode;
             try { localStorage.setItem('le-ceramiste-theme', mode); } catch (e) {}
             applyThemeVisuals();
-            document.getElementById('preferences-popover').classList.add('hidden');
+            closePreferencesPopover();
             if (notify) {
-                const labels = { light: 'Thème pâle', dark: 'Thème foncé', auto: 'Thème automatique' };
+                const labels = { light: 'Apparence claire', dark: 'Apparence sombre', auto: 'Apparence automatique' };
                 showToast(labels[mode]);
             }
         }
@@ -475,17 +674,29 @@
 
         const btnPreferences = document.getElementById('btn-preferences');
         const preferencesPopover = document.getElementById('preferences-popover');
+
+        function closePreferencesPopover() {
+            preferencesPopover.classList.add('hidden');
+            btnPreferences.setAttribute('aria-expanded', 'false');
+        }
+
         btnPreferences.addEventListener('click', (e) => {
             e.stopPropagation();
-            preferencesPopover.classList.toggle('hidden');
-        });
-        window.addEventListener('click', (e) => {
-            if (!preferencesPopover.contains(e.target) && !btnPreferences.contains(e.target)) {
-                preferencesPopover.classList.add('hidden');
+            const isHidden = preferencesPopover.classList.contains('hidden');
+            if (isHidden) {
+                preferencesPopover.classList.remove('hidden');
+                btnPreferences.setAttribute('aria-expanded', 'true');
+            } else {
+                closePreferencesPopover();
             }
         });
 
-        // Groupe principal contenant le vase
+        window.addEventListener('click', (e) => {
+            if (!preferencesPopover.contains(e.target) && !btnPreferences.contains(e.target)) {
+                closePreferencesPopover();
+            }
+        });
+
         const vaseGroup = new THREE.Group();
         scene.add(vaseGroup);
 
@@ -494,7 +705,7 @@
             color: new THREE.Color(state.color),
             roughness: state.roughness,
             metalness: state.metalness,
-            clearcoat: 0.6,
+            clearcoat: 0.65,
             clearcoatRoughness: 0.15,
             side: THREE.DoubleSide
         });
@@ -502,8 +713,6 @@
         // ==========================================
         // 3. GÉNÉRATION PROCÉDURALE DE LA GÉOMÉTRIE 3D
         // ==========================================
-        
-        // Évaluation d'une courbe de Bézier cubique (retourne {x, y} pour un paramètre u dans [0, 1])
         function evalCubicBezier(p0, c1, c2, p3, u) {
             const inv = 1 - u;
             const inv2 = inv * inv;
@@ -516,13 +725,11 @@
             };
         }
 
-        // Fonction d'évaluation du profil par courbes de Bézier cubiques avec vecteurs tangents
         function evaluateProfile(t) {
             const pts = state.points;
             const n = pts.length - 1;
             if (n < 1) return 2;
 
-            // Trouver le segment correspondant à la hauteur t (0 à 1)
             let seg = 0;
             for (let i = 0; i < n; i++) {
                 if (t >= pts[i].y && t <= pts[i + 1].y) {
@@ -537,7 +744,6 @@
             const c1 = { x: p0.x + p0.hOut.x, y: p0.y + p0.hOut.y };
             const c2 = { x: p3.x + p3.hIn.x,  y: p3.y + p3.hIn.y };
 
-            // Recherche par dichotomie du paramètre u de Bézier tel que BezierY(u) == t
             let low = 0, high = 1, u = 0.5;
             for (let iter = 0; iter < 14; iter++) {
                 u = (low + high) * 0.5;
@@ -547,16 +753,12 @@
             }
 
             const x = evalCubicBezier(p0, c1, c2, p3, u).x;
-
-            // Conversion en unités 3D (rayon max ~ 8.5)
             return Math.max(0.4, x * 8.5);
         }
 
-        // Calcul du motif en relief selon les coordonnées (u = angle normalisé 0..1, v = hauteur 0..1)
-        function evaluatePattern(u, v, twistRad) {
+        function evaluatePattern(u, v) {
             if (state.patternType === 'none' || state.patternAmp === 0) return 0;
 
-            // Atténuation douce tout en bas et tout en haut pour un bord propre
             const edgeFade = Math.sin(Math.min(1, v * 12) * Math.PI * 0.5) * Math.sin(Math.min(1, (1 - v) * 12) * Math.PI * 0.5);
             const amp = state.patternAmp * edgeFade;
             const angle = u * Math.PI * 2;
@@ -565,25 +767,19 @@
 
             switch (state.patternType) {
                 case 'ribs':
-                    // Cannelures verticales suivant la torsion
                     return Math.cos(angle * fx) * amp * 0.6;
-                
                 case 'waves':
-                    // Ondes horizontales
                     return Math.sin(v * Math.PI * fy) * amp * 0.6;
-
-                case 'diamond':
-                    // Motif croisillon / diamant
+                case 'diamond': {
                     const d1 = Math.sin(angle * fx + v * Math.PI * fy);
                     const d2 = Math.sin(angle * fx - v * Math.PI * fy);
                     return (d1 * d2) * amp * 0.8;
-
-                case 'cellular':
-                    // Motif organique de type Voronoï / alvéoles douces
+                }
+                case 'cellular': {
                     const c1 = Math.sin(angle * fx + Math.sin(v * Math.PI * fy * 0.5) * 1.5);
                     const c2 = Math.cos(v * Math.PI * fy + Math.cos(angle * fx * 0.5) * 1.5);
                     return Math.abs(c1 + c2) * 0.5 * amp;
-
+                }
                 default:
                     return 0;
             }
@@ -599,20 +795,22 @@
             const vertices = [];
             const indices = [];
             const uvs = [];
-
             const ringStride = radSegs + 1;
 
-            // 1. PAROI EXTÉRIEURE (de bas en haut : j = 0 .. hSegs)
+            let maxRadius = 0;
+
+            // 1. Paroi extérieure
             for (let j = 0; j <= hSegs; j++) {
                 const v = j / hSegs;
                 const y = v * H;
                 const baseR = evaluateProfile(v);
+                if (baseR > maxRadius) maxRadius = baseR;
                 const twist = v * maxTwist;
 
                 for (let i = 0; i <= radSegs; i++) {
                     const u = i / radSegs;
                     const theta = u * Math.PI * 2 + twist;
-                    const disp = evaluatePattern(u, v, twist);
+                    const disp = evaluatePattern(u, v);
                     const r = Math.max(0.3, baseR + disp);
 
                     vertices.push(Math.cos(theta) * r, y, Math.sin(theta) * r);
@@ -620,12 +818,14 @@
                 }
             }
 
-            // 2. PAROI INTÉRIEURE (de haut en bas pour fermer le rebord supérieur)
-            const innerStartRing = hSegs + 1;
-            const bottomFloorV = Math.min(0.15, (wall * 1.2) / H); // Épaisseur du fond
+            // Mise à jour de la télémétrie en direct
+            const maxDiameterCm = (maxRadius * 2).toFixed(1);
+            document.getElementById('telemetry-badge').textContent = `${H.toFixed(1)} cm · Ø ${maxDiameterCm} cm`;
+
+            // 2. Paroi intérieure
+            const bottomFloorV = Math.min(0.15, (wall * 1.2) / H);
 
             for (let j = 0; j <= hSegs; j++) {
-                // v va de 1 (sommet) jusqu'au fond intérieur (bottomFloorV)
                 const rawV = 1 - (j / hSegs);
                 const v = bottomFloorV + rawV * (1 - bottomFloorV);
                 const y = v * H;
@@ -635,8 +835,7 @@
                 for (let i = 0; i <= radSegs; i++) {
                     const u = i / radSegs;
                     const theta = u * Math.PI * 2 + twist;
-                    // L'intérieur reste plus lisse pour faciliter l'impression 3D et le nettoyage
-                    const disp = evaluatePattern(u, v, twist) * 0.25;
+                    const disp = evaluatePattern(u, v) * 0.25;
                     const r = Math.max(0.15, baseR - wall + disp);
 
                     vertices.push(Math.cos(theta) * r, y, Math.sin(theta) * r);
@@ -644,7 +843,6 @@
                 }
             }
 
-            // Génération des faces (triangles) reliant extérieur -> rebord -> intérieur
             const totalRings = (hSegs + 1) * 2 - 1;
             for (let j = 0; j < totalRings; j++) {
                 for (let i = 0; i < radSegs; i++) {
@@ -658,7 +856,7 @@
                 }
             }
 
-            // 3. FOND EXTÉRIEUR (y = 0)
+            // 3. Fond extérieur
             const outerBottomCenterIdx = vertices.length / 3;
             vertices.push(0, 0, 0);
             uvs.push(0.5, 0.5);
@@ -666,7 +864,7 @@
                 indices.push(outerBottomCenterIdx, i, i + 1);
             }
 
-            // 4. FOND INTÉRIEUR (y = bottomFloorV * H)
+            // 4. Fond intérieur
             const innerBottomCenterIdx = vertices.length / 3;
             vertices.push(0, bottomFloorV * H, 0);
             uvs.push(0.5, 0.5);
@@ -675,7 +873,6 @@
                 indices.push(innerBottomCenterIdx, lastInnerRingStart + i + 1, lastInnerRingStart + i);
             }
 
-            // Construction du BufferGeometry
             const geometry = new THREE.BufferGeometry();
             geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
             geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -694,15 +891,13 @@
         }
 
         // ==========================================
-        // 4. ÉDITEUR DE SILHOUETTE 2D INTERACTIF (VECTORIEL)
+        // 4. ÉDITEUR DE SILHOUETTE 2D (BÉZIER)
         // ==========================================
         const profileCanvas = document.getElementById('profile-canvas');
         const ctx = profileCanvas.getContext('2d');
-        // dragTarget = { type: 'anchor' | 'hIn' | 'hOut', index: number } | null
         let dragTarget = null;
         let selectedAnchorIdx = 1;
 
-        // Initialisation immédiate du thème sauvegardé ou automatique
         try {
             const savedTheme = localStorage.getItem('le-ceramiste-theme');
             if (savedTheme && ['light', 'dark', 'auto'].includes(savedTheme)) {
@@ -720,7 +915,7 @@
         }
 
         function normToCanvas(nx, ny, w, h) {
-            const padX = 24, padY = 18;
+            const padX = 24, padY = 22;
             const drawW = w - padX * 2;
             const drawH = h - padY * 2;
             const centerX = w / 2;
@@ -735,14 +930,15 @@
             const h = profileCanvas.parentElement.clientHeight;
             ctx.clearRect(0, 0, w, h);
 
-            const padX = 24;
-            const padY = 18;
-            const drawW = w - padX * 2;
+            const padX = 24, padY = 22;
             const drawH = h - padY * 2;
             const centerX = w / 2;
 
-            // Grille de fond
-            ctx.strokeStyle = state.isDark ? '#1e293b' : '#e2e8f0';
+            const accentColor = state.isDark ? '#E06D53' : '#C2593F';
+            const accentFill = state.isDark ? 'rgba(224, 109, 83, 0.16)' : 'rgba(194, 89, 63, 0.11)';
+
+            // Repères horizontaux discrets
+            ctx.strokeStyle = state.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(28,25,23,0.06)';
             ctx.lineWidth = 1;
             for (let i = 0; i <= 4; i++) {
                 const y = padY + (drawH / 4) * i;
@@ -752,8 +948,8 @@
                 ctx.stroke();
             }
 
-            // Axe central de symétrie
-            ctx.strokeStyle = state.isDark ? '#475569' : '#94a3b8';
+            // Axe de symétrie central
+            ctx.strokeStyle = state.isDark ? 'rgba(255,255,255,0.22)' : 'rgba(28,25,23,0.22)';
             ctx.setLineDash([4, 4]);
             ctx.beginPath();
             ctx.moveTo(centerX, padY - 6);
@@ -761,14 +957,13 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // Dessin de la silhouette complète (symétrique) via les courbes de Bézier
             const stepsPerSeg = 24;
-            ctx.fillStyle = state.isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.12)';
-            ctx.strokeStyle = '#3b82f6';
+            ctx.fillStyle = accentFill;
+            ctx.strokeStyle = accentColor;
             ctx.lineWidth = 2.5;
 
+            // Silhouette symétrique
             ctx.beginPath();
-            // Côté droit (courbe de Bézier exacte)
             for (let seg = 0; seg < state.points.length - 1; seg++) {
                 const p0 = state.points[seg];
                 const p3 = state.points[seg + 1];
@@ -782,7 +977,6 @@
                     else ctx.lineTo(cPos.x, cPos.y);
                 }
             }
-            // Côté gauche (miroir visuel)
             for (let seg = state.points.length - 2; seg >= 0; seg--) {
                 const p0 = state.points[seg];
                 const p3 = state.points[seg + 1];
@@ -798,7 +992,7 @@
             ctx.closePath();
             ctx.fill();
 
-            // Ligne active droite plus marquée
+            // Courbe active à droite
             ctx.beginPath();
             for (let seg = 0; seg < state.points.length - 1; seg++) {
                 const p0 = state.points[seg];
@@ -815,46 +1009,44 @@
             }
             ctx.stroke();
 
-            // Dessin des vecteurs (tangentes) et des points d'ancrage
+            // Poignées vectorielles et points d'ancrage
             state.points.forEach((pt, idx) => {
                 const anchorPos = normToCanvas(pt.x, pt.y, w, h);
                 const isSelected = selectedAnchorIdx === idx;
 
                 if (state.showVectors) {
-                    // Poignée entrante (hIn) pour les points > 0
                     if (idx > 0) {
                         const hInPos = normToCanvas(pt.x + pt.hIn.x, pt.y + pt.hIn.y, w, h);
-                        ctx.strokeStyle = isSelected ? '#f59e0b' : 'rgba(245, 158, 11, 0.55)';
+                        ctx.strokeStyle = isSelected ? '#d97706' : 'rgba(217, 119, 6, 0.5)';
                         ctx.lineWidth = 1.5;
                         ctx.beginPath();
                         ctx.moveTo(anchorPos.x, anchorPos.y);
                         ctx.lineTo(hInPos.x, hInPos.y);
                         ctx.stroke();
 
-                        const isDraggingHIn = dragTarget && dragTarget.type === 'hIn' && dragTarget.index === idx;
+                        const isDragging = dragTarget && dragTarget.type === 'hIn' && dragTarget.index === idx;
                         ctx.beginPath();
-                        ctx.arc(hInPos.x, hInPos.y, isDraggingHIn ? 5.5 : 4, 0, Math.PI * 2);
-                        ctx.fillStyle = isDraggingHIn ? '#d97706' : '#f59e0b';
+                        ctx.arc(hInPos.x, hInPos.y, isDragging ? 6 : 4.5, 0, Math.PI * 2);
+                        ctx.fillStyle = '#f59e0b';
                         ctx.fill();
                         ctx.strokeStyle = '#ffffff';
                         ctx.lineWidth = 1.5;
                         ctx.stroke();
                     }
 
-                    // Poignée sortante (hOut) pour les points < dernier
                     if (idx < state.points.length - 1) {
                         const hOutPos = normToCanvas(pt.x + pt.hOut.x, pt.y + pt.hOut.y, w, h);
-                        ctx.strokeStyle = isSelected ? '#f59e0b' : 'rgba(245, 158, 11, 0.55)';
+                        ctx.strokeStyle = isSelected ? '#d97706' : 'rgba(217, 119, 6, 0.5)';
                         ctx.lineWidth = 1.5;
                         ctx.beginPath();
                         ctx.moveTo(anchorPos.x, anchorPos.y);
                         ctx.lineTo(hOutPos.x, hOutPos.y);
                         ctx.stroke();
 
-                        const isDraggingHOut = dragTarget && dragTarget.type === 'hOut' && dragTarget.index === idx;
+                        const isDragging = dragTarget && dragTarget.type === 'hOut' && dragTarget.index === idx;
                         ctx.beginPath();
-                        ctx.arc(hOutPos.x, hOutPos.y, isDraggingHOut ? 5.5 : 4, 0, Math.PI * 2);
-                        ctx.fillStyle = isDraggingHOut ? '#d97706' : '#f59e0b';
+                        ctx.arc(hOutPos.x, hOutPos.y, isDragging ? 6 : 4.5, 0, Math.PI * 2);
+                        ctx.fillStyle = '#f59e0b';
                         ctx.fill();
                         ctx.strokeStyle = '#ffffff';
                         ctx.lineWidth = 1.5;
@@ -862,14 +1054,13 @@
                     }
                 }
 
-                // Point d'ancrage principal
                 const isDraggingAnchor = dragTarget && dragTarget.type === 'anchor' && dragTarget.index === idx;
                 ctx.beginPath();
-                ctx.arc(anchorPos.x, anchorPos.y, isDraggingAnchor ? 7 : 5.5, 0, Math.PI * 2);
-                ctx.fillStyle = isDraggingAnchor ? '#2563eb' : (isSelected ? '#3b82f6' : (state.isDark ? '#0f172a' : '#ffffff'));
+                ctx.arc(anchorPos.x, anchorPos.y, isDraggingAnchor ? 7.5 : 6, 0, Math.PI * 2);
+                ctx.fillStyle = isDraggingAnchor || isSelected ? accentColor : (state.isDark ? '#1C1C1E' : '#ffffff');
                 ctx.fill();
                 ctx.lineWidth = 2.5;
-                ctx.strokeStyle = state.isDark ? '#f8fafc' : '#0f172a';
+                ctx.strokeStyle = state.isDark ? '#f5f5f4' : '#1c1917';
                 ctx.stroke();
             });
         }
@@ -889,9 +1080,8 @@
         function handleProfileDown(e) {
             const pos = getPointerPos2D(e);
             let bestTarget = null;
-            let minDist = 18;
+            let minDist = 22; // Tolérance tactile généreuse (HIG)
 
-            // 1. Tester d'abord les poignées vectorielles (prioritaires pour pouvoir les tirer facilement)
             if (state.showVectors) {
                 state.points.forEach((pt, idx) => {
                     if (idx > 0) {
@@ -913,9 +1103,8 @@
                 });
             }
 
-            // 2. Tester ensuite les points d'ancrage principaux
             if (!bestTarget) {
-                minDist = 20;
+                minDist = 24;
                 state.points.forEach((pt, idx) => {
                     const aPos = normToCanvas(pt.x, pt.y, pos.w, pos.h);
                     const dist = Math.hypot(pos.x - aPos.x, pos.y - aPos.y);
@@ -939,7 +1128,7 @@
             if (e.cancelable) e.preventDefault();
 
             const pos = getPointerPos2D(e);
-            const padX = 24, padY = 18;
+            const padX = 24, padY = 22;
             const drawW = pos.w - padX * 2;
             const drawH = pos.h - padY * 2;
             const centerX = pos.w / 2;
@@ -949,22 +1138,18 @@
             const pt = state.points[dragTarget.index];
 
             if (dragTarget.type === 'anchor') {
-                // Déplacer le point d'ancrage
                 pt.x = Math.max(0.12, Math.min(0.95, normX));
-
                 if (dragTarget.index > 0 && dragTarget.index < state.points.length - 1) {
                     const minY = state.points[dragTarget.index - 1].y + 0.06;
                     const maxY = state.points[dragTarget.index + 1].y - 0.06;
                     pt.y = Math.max(minY, Math.min(maxY, normY));
                 }
             } else if (dragTarget.type === 'hOut') {
-                // Tirer le vecteur sortant
                 const dx = Math.max(-0.45, Math.min(0.45, normX - pt.x));
                 const maxSegY = (state.points[dragTarget.index + 1].y - pt.y) * 0.95;
                 const dy = Math.max(0.0, Math.min(maxSegY, normY - pt.y));
                 pt.hOut = { x: dx, y: dy };
 
-                // Miroir fluide (symétrie de tangente) sauf si la touche Shift/Alt est enfoncée pour un angle vif
                 if (!e.shiftKey && !e.altKey && dragTarget.index > 0) {
                     const prevMaxY = (pt.y - state.points[dragTarget.index - 1].y) * 0.95;
                     const lenOut = Math.hypot(dx, dy) || 0.001;
@@ -976,13 +1161,11 @@
                     };
                 }
             } else if (dragTarget.type === 'hIn') {
-                // Tirer le vecteur entrant
                 const dx = Math.max(-0.45, Math.min(0.45, normX - pt.x));
                 const minSegY = -(pt.y - state.points[dragTarget.index - 1].y) * 0.95;
                 const dy = Math.max(minSegY, Math.min(0.0, normY - pt.y));
                 pt.hIn = { x: dx, y: dy };
 
-                // Miroir fluide vers hOut sauf si Shift/Alt est maintenu
                 if (!e.shiftKey && !e.altKey && dragTarget.index < state.points.length - 1) {
                     const nextMaxY = (state.points[dragTarget.index + 1].y - pt.y) * 0.95;
                     const lenIn = Math.hypot(dx, dy) || 0.001;
@@ -1003,6 +1186,7 @@
             if (dragTarget) {
                 dragTarget = null;
                 drawProfileEditor();
+                pushHistory();
             }
         }
 
@@ -1014,21 +1198,20 @@
         window.addEventListener('touchmove', handleProfileMove, { passive: false });
         window.addEventListener('touchend', handleProfileUp);
 
-        // Afficher / masquer les poignées vectorielles
         document.getElementById('btn-toggle-vectors').addEventListener('click', (e) => {
             state.showVectors = !state.showVectors;
-            e.currentTarget.classList.toggle('text-amber-600', state.showVectors);
-            e.currentTarget.classList.toggle('text-slate-400', !state.showVectors);
+            e.currentTarget.setAttribute('aria-pressed', state.showVectors ? 'true' : 'false');
+            e.currentTarget.classList.toggle('text-kiln-terracotta', state.showVectors);
+            e.currentTarget.classList.toggle('dark:text-[#E06D53]', state.showVectors);
+            e.currentTarget.classList.toggle('text-stone-500', !state.showVectors);
             drawProfileEditor();
         });
 
-        // Ajouter / Supprimer un point de contrôle avec ses vecteurs
         document.getElementById('btn-add-point').addEventListener('click', () => {
             if (state.points.length >= 9) {
-                showToast("Maximum de 9 points atteint");
+                showToast("Limite de 9 points atteinte");
                 return;
             }
-            // Insérer un point au milieu du plus grand intervalle vertical
             let maxGap = 0, insertIdx = 0;
             for (let i = 0; i < state.points.length - 1; i++) {
                 const gap = state.points[i + 1].y - state.points[i].y;
@@ -1053,6 +1236,7 @@
             selectedAnchorIdx = insertIdx + 1;
             drawProfileEditor();
             rebuildVase();
+            pushHistory();
         });
 
         document.getElementById('btn-remove-point').addEventListener('click', () => {
@@ -1060,99 +1244,106 @@
                 showToast("Minimum de 3 points requis");
                 return;
             }
-            // Supprimer l'avant-dernier point
             state.points.splice(state.points.length - 2, 1);
             selectedAnchorIdx = Math.min(selectedAnchorIdx, state.points.length - 1);
             drawProfileEditor();
             rebuildVase();
+            pushHistory();
         });
 
         // ==========================================
         // 5. CONTRÔLES UI & PRESETS
         // ==========================================
-        function switchTab(tabName) {
+        function switchTab(tabName, index) {
+            const indicator = document.getElementById('tab-indicator');
+            indicator.style.transform = `translateX(${index * 100}%)`;
+
             ['silhouette', 'patterns', 'material'].forEach(t => {
                 const btn = document.getElementById(`tab-${t}`);
                 const panel = document.getElementById(`panel-${t}`);
-                if (t === tabName) {
-                    btn.className = "tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 bg-slate-900 dark:bg-blue-600 text-white shadow-sm transition";
+                const active = t === tabName;
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                if (active) {
+                    btn.classList.remove('text-stone-600', 'dark:text-stone-400', 'font-medium');
+                    btn.classList.add('text-stone-900', 'dark:text-white', 'font-semibold');
                     panel.classList.remove('hidden');
                 } else {
-                    btn.className = "tab-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-800/60 transition";
+                    btn.classList.add('text-stone-600', 'dark:text-stone-400', 'font-medium');
+                    btn.classList.remove('text-stone-900', 'dark:text-white', 'font-semibold');
                     panel.classList.add('hidden');
                 }
             });
-            if (tabName === 'silhouette') setTimeout(resizeProfileCanvas, 10);
+            if (tabName === 'silhouette') setTimeout(resizeProfileCanvas, 15);
         }
 
-        // Liaison des sliders
-        document.getElementById('ctrl-height').addEventListener('input', (e) => {
-            state.height = parseFloat(e.target.value);
+        function syncUIWithState() {
+            document.getElementById('ctrl-height').value = state.height;
             document.getElementById('val-height').textContent = state.height.toFixed(1) + ' cm';
-            rebuildVase();
-        });
-
-        document.getElementById('ctrl-thickness').addEventListener('input', (e) => {
-            const mm = parseFloat(e.target.value);
-            state.thickness = mm * 0.1;
-            document.getElementById('val-thickness').textContent = mm.toFixed(1) + ' mm';
-            rebuildVase();
-        });
-
-        document.getElementById('ctrl-sides').addEventListener('input', (e) => {
-            state.radialSegments = parseInt(e.target.value);
+            document.getElementById('ctrl-thickness').value = state.thickness * 10;
+            document.getElementById('val-thickness').textContent = (state.thickness * 10).toFixed(1) + ' mm';
+            document.getElementById('ctrl-sides').value = state.radialSegments;
             document.getElementById('val-sides').textContent = state.radialSegments;
-            rebuildVase();
-        });
-
-        document.getElementById('ctrl-twist').addEventListener('input', (e) => {
-            state.twistAngle = parseInt(e.target.value);
+            document.getElementById('ctrl-twist').value = state.twistAngle;
             document.getElementById('val-twist').textContent = state.twistAngle + '°';
-            rebuildVase();
+            document.getElementById('ctrl-pat-amp').value = state.patternAmp;
+            document.getElementById('val-pat-amp').textContent = state.patternAmp.toFixed(2);
+            document.getElementById('ctrl-pat-freq-x').value = state.patternFreqX;
+            document.getElementById('val-pat-freq-x').textContent = state.patternFreqX;
+            document.getElementById('ctrl-pat-freq-y').value = state.patternFreqY;
+            document.getElementById('val-pat-freq-y').textContent = state.patternFreqY;
+        }
+
+        const sliderConfigs = [
+            { id: 'ctrl-height', onInput: v => { state.height = parseFloat(v); document.getElementById('val-height').textContent = state.height.toFixed(1) + ' cm'; rebuildVase(); } },
+            { id: 'ctrl-thickness', onInput: v => { const mm = parseFloat(v); state.thickness = mm * 0.1; document.getElementById('val-thickness').textContent = mm.toFixed(1) + ' mm'; rebuildVase(); } },
+            { id: 'ctrl-sides', onInput: v => { state.radialSegments = parseInt(v); document.getElementById('val-sides').textContent = state.radialSegments; rebuildVase(); } },
+            { id: 'ctrl-twist', onInput: v => { state.twistAngle = parseInt(v); document.getElementById('val-twist').textContent = state.twistAngle + '°'; rebuildVase(); } },
+            { id: 'ctrl-pat-amp', onInput: v => { state.patternAmp = parseFloat(v); document.getElementById('val-pat-amp').textContent = state.patternAmp.toFixed(2); rebuildVase(); } },
+            { id: 'ctrl-pat-freq-x', onInput: v => { state.patternFreqX = parseInt(v); document.getElementById('val-pat-freq-x').textContent = state.patternFreqX; rebuildVase(); } },
+            { id: 'ctrl-pat-freq-y', onInput: v => { state.patternFreqY = parseInt(v); document.getElementById('val-pat-freq-y').textContent = state.patternFreqY; rebuildVase(); } },
+            { id: 'ctrl-roughness', onInput: v => { const val = parseFloat(v); state.roughness = val; vaseMaterial.roughness = val; document.getElementById('val-roughness').textContent = val.toFixed(2); } }
+        ];
+
+        sliderConfigs.forEach(cfg => {
+            const el = document.getElementById(cfg.id);
+            el.addEventListener('input', e => cfg.onInput(e.target.value));
+            el.addEventListener('change', () => pushHistory());
         });
 
-        function setPatternType(type) {
+        function setPatternType(type, record = true) {
             state.patternType = type;
             document.querySelectorAll('.pat-btn').forEach(btn => {
-                btn.className = "pat-btn py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium transition" + (btn.id === 'pat-cellular' ? ' col-span-2' : '');
+                const isCellular = btn.id === 'pat-cellular';
+                btn.setAttribute('aria-checked', 'false');
+                btn.className = "pat-btn min-h-[40px] py-2 px-3 rounded-xl border border-stone-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] text-stone-800 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-white/5 text-xs font-medium transition" + (isCellular ? ' col-span-2' : '');
             });
             const activeBtn = document.getElementById(`pat-${type}`);
-            activeBtn.className = "pat-btn py-2 px-3 rounded-xl border border-slate-900 dark:border-blue-600 bg-slate-900 dark:bg-blue-600 text-white text-xs font-medium transition" + (type === 'cellular' ? ' col-span-2' : '');
+            activeBtn.setAttribute('aria-checked', 'true');
+            activeBtn.className = "pat-btn min-h-[40px] py-2 px-3 rounded-xl border border-kiln-terracotta dark:border-[#E06D53] bg-kiln-terracotta dark:bg-[#E06D53] text-white text-xs font-medium transition" + (type === 'cellular' ? ' col-span-2' : '');
 
             const patControls = document.getElementById('pattern-controls');
             if (type === 'none') {
-                patControls.classList.add('opacity-50', 'pointer-events-none');
+                patControls.classList.add('opacity-45', 'pointer-events-none');
             } else {
-                patControls.classList.remove('opacity-50', 'pointer-events-none');
+                patControls.classList.remove('opacity-45', 'pointer-events-none');
             }
             rebuildVase();
+            if (record) pushHistory();
         }
 
-        document.getElementById('ctrl-pat-amp').addEventListener('input', (e) => {
-            state.patternAmp = parseFloat(e.target.value);
-            document.getElementById('val-pat-amp').textContent = state.patternAmp.toFixed(2);
-            rebuildVase();
-        });
-
-        document.getElementById('ctrl-pat-freq-x').addEventListener('input', (e) => {
-            state.patternFreqX = parseInt(e.target.value);
-            document.getElementById('val-pat-freq-x').textContent = state.patternFreqX;
-            rebuildVase();
-        });
-
-        document.getElementById('ctrl-pat-freq-y').addEventListener('input', (e) => {
-            state.patternFreqY = parseInt(e.target.value);
-            document.getElementById('val-pat-freq-y').textContent = state.patternFreqY;
-            rebuildVase();
-        });
-
-        // Matériaux et couleurs
-        function setMaterialPreset(preset) {
+        function setMaterialPreset(preset, record = true) {
             state.materialType = preset;
             document.querySelectorAll('.mat-btn').forEach(btn => {
-                btn.className = "mat-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-left transition";
+                btn.setAttribute('aria-checked', 'false');
+                btn.className = "mat-btn min-h-[54px] p-3 rounded-xl border border-stone-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] text-stone-800 dark:text-stone-100 hover:bg-stone-50 dark:hover:bg-white/5 text-left transition";
+                const sub = btn.querySelector('div:last-child');
+                if (sub) sub.className = "text-xs text-stone-500 dark:text-stone-400";
             });
-            document.getElementById(`mat-${preset}`).className = "mat-btn p-3 rounded-xl border border-slate-900 dark:border-blue-600 bg-slate-900 dark:bg-blue-600 text-white text-left transition";
+            const activeBtn = document.getElementById(`mat-${preset}`);
+            activeBtn.setAttribute('aria-checked', 'true');
+            activeBtn.className = "mat-btn min-h-[54px] p-3 rounded-xl border border-kiln-terracotta dark:border-[#E06D53] bg-kiln-terracotta dark:bg-[#E06D53] text-white text-left transition";
+            const activeSub = activeBtn.querySelector('div:last-child');
+            if (activeSub) activeSub.className = "text-xs opacity-85";
 
             vaseMaterial.transparent = false;
             vaseMaterial.opacity = 1.0;
@@ -1165,7 +1356,7 @@
                 vaseMaterial.roughness = 0.85;
                 vaseMaterial.metalness = 0.0;
                 vaseMaterial.clearcoat = 0.0;
-                setColor('#c26d53');
+                if (record) setColor('#c26d53', false);
             } else if (preset === 'glass') {
                 vaseMaterial.roughness = 0.08;
                 vaseMaterial.metalness = 0.1;
@@ -1176,31 +1367,41 @@
                 vaseMaterial.roughness = 0.28;
                 vaseMaterial.metalness = 0.88;
                 vaseMaterial.clearcoat = 0.2;
-                setColor('#d4af37');
+                if (record) setColor('#d4af37', false);
             }
 
+            state.roughness = vaseMaterial.roughness;
             document.getElementById('ctrl-roughness').value = vaseMaterial.roughness;
             document.getElementById('val-roughness').textContent = vaseMaterial.roughness.toFixed(2);
+            if (record) pushHistory();
         }
 
-        function setColor(hex) {
+        function setColor(hex, record = true) {
             state.color = hex;
             vaseMaterial.color.set(hex);
             document.getElementById('ctrl-color').value = hex;
+            if (record) pushHistory();
         }
 
-        document.getElementById('ctrl-color').addEventListener('input', (e) => {
-            setColor(e.target.value);
-        });
+        document.getElementById('ctrl-color').addEventListener('input', (e) => setColor(e.target.value, false));
+        document.getElementById('ctrl-color').addEventListener('change', () => pushHistory());
 
-        document.getElementById('ctrl-roughness').addEventListener('input', (e) => {
-            const val = parseFloat(e.target.value);
-            vaseMaterial.roughness = val;
-            document.getElementById('val-roughness').textContent = val.toFixed(2);
-        });
+        function highlightPresetChip(name) {
+            document.querySelectorAll('.preset-chip').forEach(chip => {
+                const isCurrent = chip.id === `preset-${name}`;
+                if (isCurrent) {
+                    chip.classList.add('bg-kiln-terracotta', 'dark:bg-[#E06D53]', 'text-white');
+                    chip.classList.remove('text-stone-700', 'dark:text-stone-200', 'hover:bg-black/5', 'dark:hover:bg-white/10');
+                } else {
+                    chip.classList.remove('bg-kiln-terracotta', 'dark:bg-[#E06D53]', 'text-white');
+                    chip.classList.add('text-stone-700', 'dark:text-stone-200', 'hover:bg-black/5', 'dark:hover:bg-white/10');
+                }
+            });
+        }
 
-        // Presets de Vases (avec vecteurs adaptés)
         function applyPreset(name) {
+            highlightPresetChip(name);
+
             if (name === 'amphora') {
                 state.points = [
                     { x: 0.32, y: 0.0,  hIn: { x: 0, y: -0.05 }, hOut: { x: 0.18, y: 0.12 } },
@@ -1212,8 +1413,9 @@
                 state.height = 17;
                 state.radialSegments = 96;
                 state.twistAngle = 0;
-                setPatternType('none');
-                setMaterialPreset('terracotta');
+                setPatternType('none', false);
+                setMaterialPreset('terracotta', false);
+                setColor('#c26d53', false);
             } else if (name === 'nordic') {
                 state.points = [
                     { x: 0.45, y: 0.0,  hIn: { x: 0, y: -0.05 }, hOut: { x: 0.08, y: 0.15 } },
@@ -1224,11 +1426,11 @@
                 state.height = 18;
                 state.radialSegments = 96;
                 state.twistAngle = 0;
-                setPatternType('waves');
                 state.patternAmp = 0.2;
                 state.patternFreqY = 24;
-                setMaterialPreset('ceramic');
-                setColor('#f8fafc');
+                setPatternType('waves', false);
+                setMaterialPreset('ceramic', false);
+                setColor('#f8fafc', false);
             } else if (name === 'spiral') {
                 state.points = [
                     { x: 0.38, y: 0.0, hIn: { x: 0, y: -0.05 }, hOut: { x: 0.15, y: 0.18 } },
@@ -1238,11 +1440,11 @@
                 state.height = 16;
                 state.radialSegments = 110;
                 state.twistAngle = 140;
-                setPatternType('ribs');
                 state.patternAmp = 0.35;
                 state.patternFreqX = 18;
-                setMaterialPreset('ceramic');
-                setColor('#647b6c');
+                setPatternType('ribs', false);
+                setMaterialPreset('ceramic', false);
+                setColor('#647b6c', false);
             } else if (name === 'origami') {
                 state.points = [
                     { x: 0.42, y: 0.0,  hIn: { x: 0, y: 0 }, hOut: { x: 0.0, y: 0.0 } },
@@ -1253,9 +1455,9 @@
                 state.height = 15.5;
                 state.radialSegments = 8;
                 state.twistAngle = 45;
-                setPatternType('none');
-                setMaterialPreset('ceramic');
-                setColor('#2c4c69');
+                setPatternType('none', false);
+                setMaterialPreset('ceramic', false);
+                setColor('#2c4c69', false);
             } else if (name === 'organic') {
                 state.points = [
                     { x: 0.36, y: 0.0,  hIn: { x: 0, y: -0.05 }, hOut: { x: 0.22, y: 0.10 } },
@@ -1266,41 +1468,30 @@
                 state.height = 16;
                 state.radialSegments = 100;
                 state.twistAngle = 35;
-                setPatternType('cellular');
                 state.patternAmp = 0.35;
                 state.patternFreqX = 14;
                 state.patternFreqY = 12;
-                setMaterialPreset('gold');
+                setPatternType('cellular', false);
+                setMaterialPreset('gold', false);
+                setColor('#d4af37', false);
             }
 
-            // Synchroniser les sliders UI
-            document.getElementById('ctrl-height').value = state.height;
-            document.getElementById('val-height').textContent = state.height.toFixed(1) + ' cm';
-            document.getElementById('ctrl-sides').value = state.radialSegments;
-            document.getElementById('val-sides').textContent = state.radialSegments;
-            document.getElementById('ctrl-twist').value = state.twistAngle;
-            document.getElementById('val-twist').textContent = state.twistAngle + '°';
-            document.getElementById('ctrl-pat-amp').value = state.patternAmp;
-            document.getElementById('val-pat-amp').textContent = state.patternAmp.toFixed(2);
-            document.getElementById('ctrl-pat-freq-x').value = state.patternFreqX;
-            document.getElementById('val-pat-freq-x').textContent = state.patternFreqX;
-            document.getElementById('ctrl-pat-freq-y').value = state.patternFreqY;
-            document.getElementById('val-pat-freq-y').textContent = state.patternFreqY;
-
+            syncUIWithState();
             drawProfileEditor();
             rebuildVase();
-            showToast("Modèle chargé");
+            pushHistory();
+            const names = { amphora: 'Amphore', nordic: 'Nordique', spiral: 'Torsade', origami: 'Facetté', organic: 'Organique' };
+            showToast(`Modèle « ${names[name]} » chargé`);
         }
 
         // ==========================================
-        // 6. CONTRÔLES CAMÉRA 3D (SOURIS & TACTILE)
+        // 6. CONTRÔLES CAMÉRA 3D
         // ==========================================
         let isDragging3D = false;
         let prevMouse = { x: 0, y: 0 };
         let spherical = { radius: 34, theta: 0.4, phi: 1.15 };
 
         function updateCameraPosition() {
-            // Centrer verticalement sur la moitié de la hauteur du vase
             const targetY = state.height * 0.48;
             camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
             camera.position.y = targetY + spherical.radius * Math.cos(spherical.phi);
@@ -1331,7 +1522,6 @@
             updateCameraPosition();
         }, { passive: false });
 
-        // Support tactile pour la scène 3D
         let initialPinchDist = null;
         container.addEventListener('touchstart', (e) => {
             if (e.touches.length === 1) {
@@ -1370,22 +1560,31 @@
             initialPinchDist = null;
         });
 
-        // Boutons flottants caméra
         document.getElementById('btn-auto-rotate').addEventListener('click', (e) => {
             state.autoRotate = !state.autoRotate;
-            e.currentTarget.classList.toggle('text-blue-600', state.autoRotate);
-            showToast(state.autoRotate ? "Rotation auto activée" : "Rotation auto désactivée");
+            const btn = e.currentTarget;
+            btn.setAttribute('aria-pressed', state.autoRotate ? 'true' : 'false');
+            btn.classList.toggle('text-kiln-terracotta', state.autoRotate);
+            btn.classList.toggle('dark:text-[#E06D53]', state.autoRotate);
+            btn.classList.toggle('bg-kiln-terracotta/10', state.autoRotate);
+            showToast(state.autoRotate ? "Rotation du tour activée" : "Rotation du tour arrêtée");
         });
 
         document.getElementById('btn-wireframe').addEventListener('click', (e) => {
             state.wireframe = !state.wireframe;
             vaseMaterial.wireframe = state.wireframe;
-            e.currentTarget.classList.toggle('text-blue-600', state.wireframe);
+            const btn = e.currentTarget;
+            btn.setAttribute('aria-pressed', state.wireframe ? 'true' : 'false');
+            btn.classList.toggle('text-kiln-terracotta', state.wireframe);
+            btn.classList.toggle('dark:text-[#E06D53]', state.wireframe);
+            btn.classList.toggle('bg-kiln-terracotta/10', state.wireframe);
+            showToast(state.wireframe ? "Maillage affiché" : "Maillage masqué");
         });
 
         document.getElementById('btn-reset-cam').addEventListener('click', () => {
             spherical = { radius: 34, theta: 0.4, phi: 1.15 };
             updateCameraPosition();
+            showToast("Vue recentrée");
         });
 
         // ==========================================
@@ -1424,26 +1623,25 @@
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = 'mon-vase-3d.stl';
+            link.download = 'le-ceramiste-vase.stl';
             link.click();
             URL.revokeObjectURL(url);
-            showToast("Fichier STL téléchargé !");
+            showToast("Modèle STL exporté");
         }
 
-        // Notification toast
         let toastTimeout;
         function showToast(msg) {
             const toast = document.getElementById('toast');
             document.getElementById('toast-msg').textContent = msg;
-            toast.classList.remove('opacity-0');
+            toast.classList.remove('opacity-0', 'translate-y-2');
             clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => {
-                toast.classList.add('opacity-0');
-            }, 2400);
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2200);
         }
 
         // ==========================================
-        // 8. BOUCLE DE RENDU & REDIMENSIONNEMENT
+        // 8. BOUCLE DE RENDU & INITIALISATION
         // ==========================================
         window.addEventListener('resize', () => {
             camera.aspect = container.clientWidth / container.clientHeight;
@@ -1455,7 +1653,7 @@
         function animate() {
             requestAnimationFrame(animate);
             if (state.autoRotate && !isDragging3D) {
-                spherical.theta += 0.004;
+                spherical.theta += 0.0035;
                 updateCameraPosition();
             }
             renderer.render(scene, camera);
@@ -1465,6 +1663,7 @@
             resizeProfileCanvas();
             rebuildVase();
             updateCameraPosition();
+            pushHistory();
             animate();
         };
     </script>
